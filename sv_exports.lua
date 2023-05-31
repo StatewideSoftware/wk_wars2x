@@ -2,10 +2,10 @@
 
 	Wraith ARS 2X
 	Created by WolfKnight
-	
-	For discussions, information on future updates, and more, join 
-	my Discord: https://discord.gg/fD4e6WD 
-	
+
+	For discussions, information on future updates, and more, join
+	my Discord: https://discord.gg/fD4e6WD
+
 	MIT License
 
 	Copyright (c) 2020 WolfKnight
@@ -30,10 +30,10 @@
 
 ---------------------------------------------------------------------------------------]]--
 
--- Although there is only one export at the moment, more may be added down the line. 
+-- Although there is only one export at the moment, more may be added down the line.
 
 --[[---------------------------------------------------------------------------------------
-	Locks the designated plate reader camera for the given client. 
+	Locks the designated plate reader camera for the given client.
 
 	Parameters:
 		clientId:
@@ -47,4 +47,35 @@
 ---------------------------------------------------------------------------------------]]--
 function TogglePlateLock( clientId, cam, beepAudio, boloAudio )
 	TriggerClientEvent( "wk:togglePlateLock", clientId, cam, beepAudio, boloAudio )
-end 
+end
+
+function getVersionData()
+	return GetResourceMetadata(GetCurrentResourceName(), 'version')
+end
+
+ActiveRadars = {}
+
+RegisterNetEvent('wk_wars2x:ActiveRadarsTable', function(id, state)
+	if state then
+		ActiveRadars[id] = 'show'
+	else
+		ActiveRadars[id] = nil
+	end
+end)
+
+RegisterNetEvent('wk_wars2x:ActiveRadarsTableHidden', function(id, state)
+	if state then
+		ActiveRadars[id] = nil
+	else
+		ActiveRadars[id] = 'show'
+	end
+end)
+
+RegisterNetEvent('wk_wars2x:GetActiveRadarsTable', function()
+	local src = source
+	if next(ActiveRadars) == nil then
+		TriggerClientEvent('wk_wars2x:ReturnActiveRadarTable', src, false)
+	else
+		TriggerClientEvent('wk_wars2x:ReturnActiveRadarTable', src, ActiveRadars)
+	end
+end)
