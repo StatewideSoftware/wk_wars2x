@@ -73,6 +73,12 @@ CONFIG.keyDefaults =
 	-- Radar key lock key
 	key_lock = "l",
 
+	-- Radar front antenna hold toggle
+	front_state = "",
+
+	-- Radar rear antenna hold toggle
+	rear_state = "",
+
 	-- Radar front antenna lock/unlock Key
 	front_lock = "numpad8",
 
@@ -112,8 +118,12 @@ CONFIG.menuDefaults =
 	["plateAudio"] = 0.6,
 
 	-- The volume of the doppler audio
-	-- Options: 0.0, 0.2, 0.4, 0.6, 0.8, 1.0
-	["dopAud"] = 0.6,
+	-- Options: 0.0, 0.02, 0.03, 0.04, 0.05, 0.6
+	["dopAud"] = 0.02,
+	
+	-- Antenna to play doppler audio on.
+	-- Option: 1-front, 2-rear, 3-both
+	["dopDirection"] = 3,
 
 	-- The speed unit used in conversions
 	-- Options: mph or kmh

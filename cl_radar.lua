@@ -50,11 +50,45 @@ local function RegisterKeyBinds()
 		-- Opens the remote control
 		RegisterCommand( "radar_remote", function()
 			if ( not RADAR:GetKeyLockState() ) then
-				RADAR:OpenRemote()
+				-- Left Shift + radar_remote key toggles Doppler audio mute
+				local previousDopplerVolume = RADAR:GetPreviousDopplerAudio()
+				local currentDopplerVolume = RADAR:GetSettingValue( "dopAudio" )
+				if IsControlPressed(0, 61) and (currentDopplerVolume > 0.0 or previousDopplerVolume > 0.0) then
+					--	Reset doppler audio to previousDopplerAudio value, or save and set to 0.0
+					if ( currentDopplerVolume ~= previousDopplerVolume ) then
+						RADAR:SetSettingValue( "dopAudio", previousDopplerVolume)
+						SendNUIMessage( { _type = "dopplerMute", state = false } )
+					else
+						RADAR:SetPreviousDopplerAudio( currentDopplerVolume )
+						RADAR:SetSettingValue( "dopAudio", 0.0)
+						SendNUIMessage( { _type = "dopplerMute", state = true } )
+					end
+					SendNUIMessage( { _type = "dopplerVolume", vol = RADAR:GetSettingValue( "dopAudio" ) } )
+					SendNUIMessage( { _type = "audio", name = "beep", vol = RADAR:GetSettingValue( "beep" ) } )
+				-- Open Radar
+				else
+					RADAR:OpenRemote()
+				end
 			end
-		end )
+		end, false)
 		RegisterKeyMapping( "radar_remote", "Open Remote Control", "keyboard", CONFIG.keyDefaults.remote_control )
 
+		-- Locks speed from front antenna
+		RegisterCommand( "radar_fr_ant_st", function()
+			if ( not RADAR:GetKeyLockState() and PLY:CanControlRadar() ) then
+				RADAR:ToggleAntenna( "front" )
+			end
+		end, false)
+		RegisterKeyMapping( "radar_fr_ant_st", "Front Antenna State", "keyboard", CONFIG.keyDefaults.front_state )
+
+		-- Locks speed from rear antenna
+		RegisterCommand( "radar_bk_ant_st", function()
+			if ( not RADAR:GetKeyLockState() and PLY:CanControlRadar() ) then
+				RADAR:ToggleAntenna( "rear" )
+			end
+		end, false)
+		RegisterKeyMapping( "radar_bk_ant_st", "Rear Antenna State", "keyboard", CONFIG.keyDefaults.rear_state )
+		
 		-- Locks speed from front antenna
 		RegisterCommand( "radar_fr_ant", function()
 			if ( not RADAR:GetKeyLockState() and PLY:CanControlRadar() ) then
@@ -62,7 +96,7 @@ local function RegisterKeyBinds()
 
 				SYNC:LockAntennaSpeed( "front", RADAR:GetAntennaDataPacket( "front" ) )
 			end
-		end )
+		end, false)
 		RegisterKeyMapping( "radar_fr_ant", "Front Antenna Lock/Unlock", "keyboard", CONFIG.keyDefaults.front_lock )
 
 		-- Locks speed from rear antenna
@@ -72,7 +106,7 @@ local function RegisterKeyBinds()
 
 				SYNC:LockAntennaSpeed( "rear", RADAR:GetAntennaDataPacket( "rear" ) )
 			end
-		end )
+		end, false)
 		RegisterKeyMapping( "radar_bk_ant", "Rear Antenna Lock/Unlock", "keyboard", CONFIG.keyDefaults.rear_lock )
 
 		-- Locks front plate reader
@@ -82,7 +116,7 @@ local function RegisterKeyBinds()
 
 				SYNC:LockReaderCam( "front", READER:GetCameraDataPacket( "front" ) )
 			end
-		end )
+		end, false)
 		RegisterKeyMapping( "radar_fr_cam", "Front Plate Reader Lock/Unlock", "keyboard", CONFIG.keyDefaults.plate_front_lock )
 
 		-- Locks rear plate reader
@@ -92,15 +126,15 @@ local function RegisterKeyBinds()
 
 				SYNC:LockReaderCam( "rear", READER:GetCameraDataPacket( "rear" ) )
 			end
-		end )
+		end, false)
 		RegisterKeyMapping( "radar_bk_cam", "Rear Plate Reader Lock/Unlock", "keyboard", CONFIG.keyDefaults.plate_rear_lock )
 
 		-- Toggles the key lock state
 		RegisterCommand( "radar_key_lock", function()
 			RADAR:ToggleKeyLock()
-		end )
+		end, false)
 		RegisterKeyMapping( "radar_key_lock", "Toggle Keybind Lock", "keyboard", CONFIG.keyDefaults.key_lock )
-
+		
 		-- Deletes all of the KVPs
 		RegisterCommand( "reset_radar_data", function()
 			DeleteResourceKvp( "wk_wars2x_ui_data" )
@@ -155,6 +189,9 @@ RADAR.vars =
 	-- Whether or not the radar should be hidden, e.g. the display is active but the player then steps
 	-- out of their vehicle
 	hidden = false,
+	
+	-- Previous doppler audio volume when toggling via RegisteredCommand
+	previousDopplerAudio = CONFIG.menuDefaults["dopAud"],
 
 	-- These are the settings that are used in the operator menu
 	settings = {
@@ -176,6 +213,9 @@ RADAR.vars =
 
 		-- The volume of the doppler audio 
 		["dopAudio"] = CONFIG.menuDefaults["dopAud"],
+		
+		-- The antenna in which to play doppler audio on 
+		["dopDirection"] = CONFIG.menuDefaults["dopDirection"],
 
 		-- The speed unit used in conversions
 		["speedType"] = CONFIG.menuDefaults["speedType"],
@@ -198,7 +238,8 @@ RADAR.vars =
 		{ displayText = { "bEE", "P¦¦" }, optionsText = { "Off", "¦1¦", "¦2¦", "¦3¦", "¦4¦", "¦5¦" }, options = { 0.0, 0.2, 0.4, 0.6, 0.8, 1.0 }, optionIndex = -1, settingText = "beep" },
 		{ displayText = { "VOI", "CE¦" }, optionsText = { "Off", "¦1¦", "¦2¦", "¦3¦", "¦4¦", "¦5¦" }, options = { 0.0, 0.2, 0.4, 0.6, 0.8, 1.0 }, optionIndex = -1, settingText = "voice" },
 		{ displayText = { "PLt", "AUd" }, optionsText = { "Off", "¦1¦", "¦2¦", "¦3¦", "¦4¦", "¦5¦" }, options = { 0.0, 0.2, 0.4, 0.6, 0.8, 1.0 }, optionIndex = -1, settingText = "plateAudio" },
-		{ displayText = { "DOP", "AUd" }, optionsText = { "Off", "¦1¦", "¦2¦", "¦3¦", "¦4¦", "¦5¦" }, options = { 0.0, 0.2, 0.4, 0.6, 0.8, 1.0 }, optionIndex = -1, settingText = "dopAudio" },
+		{ displayText = { "DOP", "AUd" }, optionsText = { "Off", "¦1¦", "¦2¦", "¦3¦", "¦4¦", "¦5¦" }, options = { 0.0, 0.02, 0.03, 0.04, 0.05, 0.06 }, optionIndex = -1, settingText = "dopAudio" },
+		{ displayText = { "DOP", "DIR" }, optionsText = { "FNT", "RER", "BTH" }, options = { 1, 2, 3 }, optionIndex = -1, settingText = "dopDirection" },
 		{ displayText = { "Uni", "tS¦" }, optionsText = { "USA", "INT" }, options = { "mph", "kmh" }, optionIndex = -1, settingText = "speedType" }
 	},
 
@@ -268,7 +309,10 @@ RADAR.vars =
 	threadWaitTime = 500,
 
 	-- Key lock, when true, prevents any of the radar's key events from working, like the ELS key lock
-	keyLock = false
+	keyLock = false,
+	
+	-- Current or last doppler state that was sent to JS/NUI
+	dopplerState = false
 }
 
 -- Speed conversion values
@@ -309,6 +353,16 @@ function RADAR:SetPoweringUpState( state )
 	self.vars.poweringUp = state
 end
 
+-- Returns radars previous volume
+function RADAR:GetPreviousDopplerAudio()
+	return self.vars.previousDopplerAudio
+end
+
+-- Sets radars previous volume
+function RADAR:SetPreviousDopplerAudio( vol )
+	self.vars.previousDopplerAudio = vol
+end
+
 -- Toggles the radar power
 function RADAR:SetPowerState( state, instantOverride )
 	local currentState = self:IsPowerOn()
@@ -342,7 +396,6 @@ function RADAR:SetPowerState( state, instantOverride )
 
 					-- Let the UI side know the system has loaded
 					SendNUIMessage( { _type = "poweredUp", fast = self:IsFastDisplayEnabled() } )
-
 					Citizen.Wait( 200 )
 					self:SetDopplerState( true )
 				end )
@@ -353,7 +406,6 @@ function RADAR:SetPowerState( state, instantOverride )
 			-- If the system is being turned off, then we reset the antennas
 			self:ResetAntenna( "front" )
 			self:ResetAntenna( "rear" )
-
 			self:SetDopplerState( false )
 		end
 	end
@@ -402,6 +454,7 @@ function RADAR:SendSettingUpdate()
 
 	-- Send a message to the NUI side with the current setting for the doppler audio volume
 	SendNUIMessage( { _type = "dopplerVolume", vol = self:GetSettingValue( "dopAudio" ) } )
+	RADAR:SetPreviousDopplerAudio( self:GetSettingValue( "dopAudio" ) )
 end
 
 -- Returns if a main task can be performed
@@ -542,6 +595,7 @@ function RADAR:GetKeyLockState()
 end
 
 function RADAR:SetDopplerState( state )
+	self.vars.dopplerState = state
 	local dopVol = self:GetSettingValue( "dopAudio" )
 
 	if ( dopVol ~= 0.0 ) then
@@ -721,6 +775,7 @@ function RADAR:LoadOMData()
 
 		-- Send the doppler volume
 		SendNUIMessage( { _type = "dopplerVolume", vol = self:GetSettingValue( "dopAudio" ) } )
+		RADAR:SetPreviousDopplerAudio( self:GetSettingValue( "dopAudio" ) )
 
 		UTIL:Log( "Saved operator menu data loaded!" )
 	else
@@ -1686,6 +1741,10 @@ function RADAR:RunThreads()
 	if ( PLY:CanViewRadar() and self:CanPerformMainTask() and self:IsEitherAntennaOn() ) then
 		-- Before we create any of the custom ray trace threads, we need to make sure that the ray trace state
 		-- is at zero, if it is not at zero, then it means the system is still currently tracing
+		if ( self:GetSettingValue( "dopAudio" ) ~= 0.0 and self.vars.dopplerState == false) then
+			self:SetDopplerState( true )
+		end
+		
 		if ( self:GetRayTraceState() == 0 ) then
 			-- Grab a copy of the vehicle pool
 			local vehs = self:GetVehiclePool()
@@ -1705,6 +1764,8 @@ function RADAR:RunThreads()
 			-- Reset the ray trace state to 0
 			self:ResetRayTraceState()
 		end
+	elseif self.vars.dopplerState == true then
+		self:SetDopplerState( false )
 	end
 end
 
@@ -1783,7 +1844,17 @@ function RADAR:Main()
 
 							-- Set the doppler audio value to the exact vehicle entity speed, this way the doppler audio will be the same for
 							-- MPH and KMH
-							data.antennas[ant][i].dopValue = vehSpeed
+							-- BOTH DIRECTIONS
+							local dopDir = self:GetSettingValue('dopDirection')
+							if dopDir == 3 then
+								data.antennas[ant][i].dopValue = vehSpeed
+							-- FRONT DIRECTION
+							elseif dopDir == 1 and ant == "front" then
+								data.antennas[ant][i].dopValue = vehSpeed
+							-- REAR DIRECTION
+							elseif dopDir == 2 and ant == "rear" then
+								data.antennas[ant][i].dopValue = vehSpeed
+							end
 
 							-- Work out if the vehicle is closing or away
 							local ownH = UTIL:Round( GetEntityHeading( PLY.veh ), 0 )
