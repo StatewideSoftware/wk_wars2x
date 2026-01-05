@@ -33,6 +33,8 @@
 /*------------------------------------------------------------------------------------
 	Variables
 ------------------------------------------------------------------------------------*/
+
+const RESOURCE = GetParentResourceName();
 var uiEdited = false;
 
 // All of the audio file names
@@ -736,7 +738,7 @@ $.ajaxSetup({
 
 // This function is used to send data back through to the LUA side 
 function sendData( name, data ) {
-	$.post( "https://wk_wars2x/" + name, JSON.stringify( data ), function( datab ) {
+	$.post( `https://${RESOURCE}/${name}`, JSON.stringify( data ), function( datab ) {
 		if ( datab != "ok" ) {
 			console.log( datab );
 		}            
