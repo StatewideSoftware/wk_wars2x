@@ -39,7 +39,7 @@ CONFIG = {}
 CONFIG.allow_fast_limit = true
 
 -- Radar fast limit menu order
--- When enabled, the fast limit options menu will be displayed first followed by fast lock toggle, then all default menu options. 
+-- When enabled, the fast limit options menu will be displayed first followed by fast lock toggle, then all default menu options.
 CONFIG.fast_limit_first_in_menu = false
 
 -- Radar only lock players with auto fast locking
@@ -59,6 +59,10 @@ CONFIG.allow_passenger_view = false
 -- Dependent on CONFIG.allow_passenger_view. When enabled, the front seat passenger will be able to open the
 -- radar remote and control the radar and plate reader for themself and the driver.
 CONFIG.allow_passenger_control = false
+
+-- Enable doppler audio/effects
+-- When disabled, all doppler functionality (audio, menu options, etc.) is removed.
+CONFIG.enable_doppler = true
 
 -- Set this to true if you use Sonoran CAD with the WraithV2 plugin
 CONFIG.use_sonorancad = false
@@ -120,7 +124,7 @@ CONFIG.menuDefaults =
 	-- The volume of the doppler audio
 	-- Options: 0.0, 0.02, 0.03, 0.04, 0.05, 0.6
 	["dopAud"] = 0.02,
-	
+
 	-- Antenna to play doppler audio on.
 	-- Option: 1-front, 2-rear, 3-both
 	["dopDirection"] = 3,
