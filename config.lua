@@ -192,3 +192,28 @@ CONFIG.patrolVehicleModels =
 CONFIG.patrolVehicleDenyModels =
 {
 }
+
+-- Radar speed calibration
+-- If your radar consistently reads high/low compared to your server speedometer,
+-- tune the multiplier using: multiplier = actual_speed / radar_speed.
+-- Example: radar shows 58 but actual is 60, use 60 / 58 = 1.034.
+CONFIG.speedCalibration =
+{
+	-- Set to false to use the original Wraith ARS 2X speed behavior.
+	enabled = false,
+
+	-- Per-unit multiplier. Leave at 1.0 until you have a measured correction.
+	mphMultiplier = 1.0,
+	kmhMultiplier = 1.0,
+
+	-- Per-unit offset applied after the multiplier. Usually 0.0 is best.
+	mphOffset = 0.0,
+	kmhOffset = 0.0,
+
+	-- Smooths frame/network jitter in displayed speeds.
+	-- 0.0 = smoothing disabled, 1.0 = instant/no smoothing. Recommended: 0.30 - 0.50.
+	smoothing = 0.40,
+
+	-- Any calculated speed below this display-unit value is treated as 0.
+	deadZone = 0.5
+}

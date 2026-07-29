@@ -327,6 +327,9 @@ RADAR.vars =
 	-- The current vehicle data for display
 	activeVehicles = {},
 
+	-- Smoothed speed cache keyed by vehicle entity. This reduces frame/network jitter in displayed speeds.
+	speedSamples = {},
+
 	-- Vehicle pool, automatically populated when the system is running, holds all of the current
 	-- vehicle IDs for the player using entity enumeration (see cl_utils.lua)
 	vehiclePool = {},
@@ -1502,12 +1505,82 @@ end
 	Radar functions
 ----------------------------------------------------------------------------------]]--
 -- Takes a GTA speed and converts it into the type defined by the user in the operator menu
-function RADAR:GetVehSpeedConverted( speed )
+-- Applies optional server-specific calibration to a converted display speed.
+function RADAR:ApplySpeedCalibration( convertedSpeed )
+	local calibration = CONFIG.speedCalibration
+
+	if ( type( calibration ) ~= "table" or calibration.enabled == false ) then
+		return convertedSpeed
+	end
+
+	local unit = self:GetSettingValue( "speedType" )
+	local multiplier = calibration[unit .. "Multiplier"] or 1.0
+	local offset = calibration[unit .. "Offset"] or 0.0
+	local deadZone = calibration.deadZone or 0.0
+
+	convertedSpeed = ( convertedSpeed * multiplier ) + offset
+
+	if ( convertedSpeed < deadZone ) then
+		convertedSpeed = 0.0
+	end
+
+	return convertedSpeed
+end
+
+-- Clears speed smoothing entries for vehicles that are no longer nearby/existing.
+function RADAR:PruneSpeedSamples( vehs )
+	if ( type( self.vars.speedSamples ) ~= "table" ) then
+		self.vars.speedSamples = {}
+	end
+
+	local keep = {}
+
+	if ( PLY.veh ~= nil and PLY.veh ~= 0 ) then
+		keep[PLY.veh] = true
+	end
+
+	if ( type( vehs ) == "table" ) then
+		for _, veh in pairs( vehs ) do
+			keep[veh] = true
+		end
+	end
+
+	for veh, _ in pairs( self.vars.speedSamples ) do
+		if ( not keep[veh] or not DoesEntityExist( veh ) ) then
+			self.vars.speedSamples[veh] = nil
+		end
+	end
+end
+
+-- Takes a GTA speed and converts it into the type defined by the user in the operator menu.
+-- When an entity is supplied, the converted speed is smoothed to reduce jitter and bad-looking
+-- readings caused by frame/network variance.
+function RADAR:GetVehSpeedConverted( speed, veh )
 	-- Get the speed unit from the settings
 	local unit = self:GetSettingValue( "speedType" )
+	local convertedSpeed = speed * self.speedConversions[unit]
 
-	-- Return the coverted speed rounded to a whole number
-	return UTIL:Round( speed * self.speedConversions[unit], 0 )
+	convertedSpeed = self:ApplySpeedCalibration( convertedSpeed )
+
+	local calibration = CONFIG.speedCalibration
+	if ( veh ~= nil and type( calibration ) == "table" and calibration.enabled ~= false ) then
+		local smoothing = calibration.smoothing or 0.0
+
+		if ( smoothing > 0.0 ) then
+			smoothing = UTIL:Clamp( smoothing, 0.0, 1.0 )
+
+			local previous = self.vars.speedSamples[veh]
+
+			if ( previous ~= nil ) then
+				convertedSpeed = previous + ( ( convertedSpeed - previous ) * smoothing )
+			end
+
+			self.vars.speedSamples[veh] = convertedSpeed
+		end
+	end
+
+	-- Return the converted speed rounded to a whole number
+	return UTIL:Round( UTIL:Clamp( convertedSpeed, 0, 999 ), 0 )
 end
 
 -- Returns/sets the validity of the given vehicle model
@@ -1633,14 +1706,16 @@ function RADAR:GetVehiclesForAntenna()
 				-- Create a temporary variable for the first result, reduces line length
 				local temp = results[ant][1]
 
-				-- Iterate through the vehicles for the current antenna
-				for k, v in pairs( vehs[ant] ) do
-					-- When we grab a vehicle for the fastest section, as it is like how the real system works, there are a few
-					-- additional checks that have to be made
-					if ( self:CheckVehicleDataFitsMode( ant, v.rayType ) and v.veh ~= temp.veh and v.size < temp.size and v.speed > temp.speed + 1.0 ) then
-						-- Set the result for the current antenna
-						results[ant][2] = v
-						break
+				if ( temp ~= nil ) then
+					-- Iterate through the vehicles for the current antenna
+					for k, v in pairs( vehs[ant] ) do
+						-- When we grab a vehicle for the fastest section, as it is like how the real system works, there are a few
+						-- additional checks that have to be made
+						if ( self:CheckVehicleDataFitsMode( ant, v.rayType ) and v.veh ~= temp.veh and v.size < temp.size and v.speed > temp.speed + 1.0 ) then
+							-- Set the result for the current antenna
+							results[ant][2] = v
+							break
+						end
 					end
 				end
 			end
@@ -1879,7 +1954,7 @@ function RADAR:Main()
 		if ( entSpeed == 0 ) then
 			data.patrolSpeed = "¦[]"
 		else
-			local speed = self:GetVehSpeedConverted( entSpeed )
+			local speed = self:GetVehSpeedConverted( entSpeed, PLY.veh )
 			data.patrolSpeed = UTIL:FormatSpeed( speed )
 		end
 
@@ -1917,7 +1992,7 @@ function RADAR:Main()
 							-- and stored in the trace stage, but the speed would've only been obtained and stored once, which
 							-- means that it woulsn't be the current speed
 							local vehSpeed = GetEntitySpeed( av[ant][i].veh )
-							local convertedSpeed = self:GetVehSpeedConverted( vehSpeed )
+							local convertedSpeed = self:GetVehSpeedConverted( vehSpeed, av[ant][i].veh )
 							data.antennas[ant][i].speed = UTIL:FormatSpeed( convertedSpeed )
 
 							-- Set the doppler audio value to the exact vehicle entity speed, this way the doppler audio will be the same for
@@ -2055,6 +2130,9 @@ function RADAR:UpdateVehiclePool()
 
 		-- Update the vehicle pool
 		self:SetVehiclePool( vehs )
+
+		-- Remove old smoothing entries for entities that left the area.
+		self:PruneSpeedSamples( vehs )
 	end
 end
 
