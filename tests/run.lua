@@ -73,6 +73,7 @@ test( "LICENSE is upstream MIT", function()
 	local license = read( "LICENSE" )
 	assert( license:find( "MIT License", 1, true ) and license:find( "Copyright (c) 2020-2021 WolfKnight", 1, true ), "LICENSE changed" )
 	assert( license:find( "Copyright (c) 2017 IllidanS4", 1, true ), "entity enumerator notice" )
+	assert( license:find( "Copyright (c) 2020 Dan", 1, true ), "manual copyright line" )
 end )
 
 dofile( root .. "sh_rules.lua" )
@@ -739,6 +740,13 @@ test( "font licenses ship with the fonts", function()
 	end
 	has( ".github/workflows/release.yml", "test -f dist/wk_wars2x/nui/fonts/OFL-Heebo.txt" )
 	has( ".github/workflows/release.yml", "test -f dist/wk_wars2x/nui/fonts/OFL-Segment7.txt" )
+end )
+
+test( "the operator manual is bundled", function()
+	has( "nui/radar.js", 'elements.helpWeb.attr( "src", "manual.pdf" );' )
+	has( "fxmanifest.lua", '"nui/manual.pdf",' )
+	assert( io.open( root .. "nui/manual.pdf", "rb" ), "manual.pdf missing" )
+	assert( not read( "nui/radar.js" ):find( "wolfknight98.github.io", 1, true ) )
 end )
 
 test( "comment scanners find comments and ignore strings", function()

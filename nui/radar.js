@@ -902,7 +902,7 @@ function checkPlateInput( event )
 function loadHelp( state )
 {
 	if ( state ) {
-		elements.helpWeb.attr( "src", "https://wolfknight98.github.io/wk_wars2x_web/manual.pdf" ); 
+		elements.helpWeb.attr( "src", "manual.pdf" ); 
 	} else {
 		elements.helpWeb.attr( "src", "about:blank" ); 
 	}

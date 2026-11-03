@@ -1,6 +1,6 @@
 # Wraith ARS 2X
 
-The Statewide radar and plate reader for FiveM, built on [Wraith ARS 2X](https://github.com/WolfKnight98/wk_wars2x) by WolfKnight. It pairs with the Statewide CAD: plate reads, locks and speed locks reach the CAD through the `statewide` resource, and the CAD can lock a plate or show an alert on the radar. It works with scripts written for upstream Wraith ARS 2X. The server makes no web requests except its version check; the in-game help manual and quick start video load from the web when a player opens them.
+The Statewide radar and plate reader for FiveM, built on [Wraith ARS 2X](https://github.com/WolfKnight98/wk_wars2x) by WolfKnight. It pairs with the Statewide CAD: plate reads, locks and speed locks reach the CAD through the `statewide` resource, and the CAD can lock a plate or show an alert on the radar. It works with scripts written for upstream Wraith ARS 2X. The server makes no web requests except its version check, and the in-game help manual ships with the resource.
 
 ## Installation
 1. Download `wk_wars2x-<version>.zip` from the [releases page](https://github.com/StatewideSoftware/wk_wars2x/releases).

@@ -45,6 +45,7 @@ files {
 	"nui/radar.html",
 	"nui/radar.css",
 	"nui/radar.js",
+	"nui/manual.pdf",
 	"nui/images/*.png",
 	"nui/images/plates/*.png",
 	"nui/fonts/*.ttf",
