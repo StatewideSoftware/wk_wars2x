@@ -1,0 +1,35 @@
+cl_plate_reader.lua
+  s_ac1fe8ce0e9844::t_b38dcea6ce6659 169,171-182,228-247
+cl_radar.lua
+  s_ac1fe8ce0e9844::t_2936122d12c885 1185-1194
+fxmanifest.lua
+  s_ac1fe8ce0e9844::t_4f22bf864ec499 66
+nui/radar.css
+  s_ac1fe8ce0e9844::t_51209abaf6c56c 1178-1218
+nui/radar.html
+  s_ac1fe8ce0e9844::t_af95b0b47712db 235-240
+nui/radar.js
+  s_ac1fe8ce0e9844::t_6aac9f07cfa07e 1085-1113,1183-1185
+sh_rules.lua
+  s_ac1fe8ce0e9844::t_1056b3d6d632e5 66-127
+sv_exports.lua
+  s_ac1fe8ce0e9844::t_6553a31fed9080 52-55
+tests/run.lua
+  s_ac1fe8ce0e9844::t_9565404af3fc19 160-217
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "4c67ac8d4beabee781251dc011586fb0576bf6b4",
+  "prompts": {},
+  "sessions": {
+    "s_ac1fe8ce0e9844": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6035eb7b-20ee-408a-bea7-b684f0e0da80",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Statewide Software <contact@statewide.gg>"
+    }
+  }
+}
