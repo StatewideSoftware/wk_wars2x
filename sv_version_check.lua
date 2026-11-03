@@ -47,18 +47,24 @@ function GetCurrentVersion()
 	return GetResourceMetadata( GetCurrentResourceName(), "version" )
 end
 
--- Grabs the latest version number from the web GitHub
-PerformHttpRequest( "https://wolfknight98.github.io/wk_wars2x_web/version.txt", function( err, text, headers )
-	-- Wait to reduce spam
+PerformHttpRequest( "https://raw.githubusercontent.com/StatewideSoftware/wk_wars2x/master/version.json", function( err, body, headers )
 	Citizen.Wait( 2000 )
 
-	-- Print the branding!
 	print( label )
 
-	-- Get the current resource version
 	local curVer = GetCurrentVersion()
 
 	print( "  ||    Current version: " .. curVer )
+
+	local text = nil
+
+	if ( err == 200 and type( body ) == "string" ) then
+		local ok, data = pcall( json.decode, body )
+
+		if ( ok and type( data ) == "table" and type( data.version ) == "string" ) then
+			text = data.version
+		end
+	end
 
 	if ( text ~= nil ) then
 		-- Print latest version
@@ -66,7 +72,7 @@ PerformHttpRequest( "https://wolfknight98.github.io/wk_wars2x_web/version.txt", 
 
 		-- If the versions are different, print it out
 		if ( text ~= curVer ) then
-			print( "  ||    ^1Your Wraith ARS 2X version is outdated, visit the FiveM forum post to get the latest version.\n^0  \\\\\n" )
+			print( "  ||    ^1Your Wraith ARS 2X version is outdated, visit https://github.com/StatewideSoftware/wk_wars2x/releases to get the latest version.\n^0  \\\\\n" )
 		else
 			print( "  ||    ^2Wraith ARS 2X is up to date!\n^0  ||\n  \\\\\n" )
 		end

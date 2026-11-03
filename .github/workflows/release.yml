@@ -1,0 +1,37 @@
+name: release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Lua 5.4
+        run: sudo apt-get update && sudo apt-get install -y lua5.4
+      - name: Check
+        run: |
+          find . -name '*.lua' -not -path './.git/*' -print0 | xargs -0 -n1 luac5.4 -p
+          lua5.4 tests/run.lua
+      - name: Version
+        id: version
+        run: |
+          version=$(sed -n 's/^version "\(.*\)"$/\1/p' fxmanifest.lua)
+          test "v$version" = "${GITHUB_REF_NAME}"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Package
+        run: |
+          mkdir -p dist/wk_wars2x
+          git archive HEAD | tar -x -C dist/wk_wars2x
+          rm -rf dist/wk_wars2x/.github dist/wk_wars2x/tests dist/wk_wars2x/version.json dist/wk_wars2x/.gitignore
+          cd dist && zip -qr "wk_wars2x-${{ steps.version.outputs.version }}.zip" wk_wars2x
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "${GITHUB_REF_NAME}" "dist/wk_wars2x-${{ steps.version.outputs.version }}.zip" --title "${GITHUB_REF_NAME}" --generate-notes --verify-tag
