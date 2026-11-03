@@ -1,9 +1,9 @@
-116 cl_plate_reader.lua
+115 cl_plate_reader.lua
 53 cl_player.lua
 622 cl_radar.lua
 121 cl_sync.lua
 77 cl_utils.lua
-103 config.lua
+102 config.lua
 37 fxmanifest.lua
 45 nui/radar.css
 32 nui/radar.html

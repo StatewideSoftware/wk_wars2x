@@ -53,33 +53,9 @@ function SetPlateLock( clientId, cam, plate, bolo )
 	TriggerClientEvent( "wk:setPlateLock", clientId, cam, plate, nil, bolo )
 end
 
-function getVersionData()
-	return GetResourceMetadata( GetCurrentResourceName(), "version" )
-end
-
-ActiveRadars = {}
-
-RegisterNetEvent( "wk_wars2x:ActiveRadarsTable", function( _, state )
-	local src = source
-	if ( type( state ) ~= "boolean" ) then return end
-	ActiveRadars[src] = state and "show" or nil
-end )
-
-RegisterNetEvent( "wk_wars2x:ActiveRadarsTableHidden", function( _, state )
-	local src = source
-	if ( type( state ) ~= "boolean" ) then return end
-	ActiveRadars[src] = ( not state ) and "show" or nil
-end )
-
-RegisterNetEvent( "wk_wars2x:GetActiveRadarsTable", function()
-	local src = source
-	TriggerClientEvent( "wk_wars2x:ReturnActiveRadarTable", src, next( ActiveRadars ) ~= nil and ActiveRadars or false )
-end )
-
 local MAX_JAMS = 128
 
 local jamRegistry = RULES.NewJamRegistry( MAX_JAMS )
-local jamThrottle = RULES.NewThrottle( 2000 )
 local listThrottle = RULES.NewThrottle( 2000 )
 
 local function drivenVehicle( src )
@@ -94,19 +70,19 @@ end
 
 local function broadcastJams( deltas )
 	for i = 1, #deltas do
-		TriggerClientEvent( "wk_wars2x:JamUpdate", -1, deltas[i].netId, deltas[i].state )
+		TriggerClientEvent( "wk:jamUpdate", -1, deltas[i].netId, deltas[i].state )
 	end
 end
 
-local function toggleJam( src, plate )
+local function toggleJam( src )
 	local driving = nil
 	local veh = drivenVehicle( src )
 
 	if ( veh ~= nil ) then
-		driving = { veh = veh, netId = NetworkGetNetworkIdFromEntity( veh ), plate = GetVehicleNumberPlateText( veh ) }
+		driving = { veh = veh, netId = NetworkGetNetworkIdFromEntity( veh ) }
 	end
 
-	broadcastJams( jamRegistry.Toggle( src, plate, driving ) )
+	broadcastJams( jamRegistry.Toggle( src, driving ) )
 end
 
 local function currentPlate( veh )
@@ -118,7 +94,7 @@ function SetPlayerJam( playerId, state )
 	local src = RULES.SyncTarget( playerId )
 	if ( src == nil or ( state == true ) == jamRegistry.Has( src ) ) then return jamRegistry.Has( src or 0 ) end
 
-	toggleJam( src, nil )
+	toggleJam( src )
 	return jamRegistry.Has( src )
 end
 
@@ -126,19 +102,11 @@ function IsPlateJammed( plate )
 	return jamRegistry.IsPlateJammed( plate, currentPlate )
 end
 
-RegisterNetEvent( "wk_wars2x:SendJammedPlate", function( plate )
-	local src = source
-	if ( type( plate ) ~= "string" ) then return end
-	if ( not jamThrottle.Allow( src, GetGameTimer() ) ) then return end
-
-	toggleJam( src, plate )
-end )
-
-RegisterNetEvent( "wk_wars2x:RequestJammedList", function()
+RegisterNetEvent( "wk:requestJamList", function()
 	local src = source
 	if ( not listThrottle.Allow( src, GetGameTimer() ) ) then return end
 
-	TriggerClientEvent( "wk_wars2x:JamList", src, jamRegistry.NetIds() )
+	TriggerClientEvent( "wk:jamList", src, jamRegistry.NetIds() )
 end )
 
 CreateThread( function()
@@ -155,8 +123,6 @@ end )
 
 AddEventHandler( "playerDropped", function()
 	local src = source
-	ActiveRadars[src] = nil
-	jamThrottle.Clear( src )
 	listThrottle.Clear( src )
 	broadcastJams( jamRegistry.Drop( src ) )
 end )

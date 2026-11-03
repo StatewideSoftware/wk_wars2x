@@ -64,9 +64,6 @@ CONFIG.allow_passenger_control = false
 -- When disabled, all doppler functionality (audio, menu options, etc.) is removed.
 CONFIG.enable_doppler = true
 
--- Set this to true if you use Sonoran CAD with the WraithV2 plugin
-CONFIG.use_sonorancad = false
-
 -- Sets the defaults of all keybinds
 -- These keybinds can be changed by each person in their GTA Settings->Keybinds->FiveM
 CONFIG.keyDefaults =

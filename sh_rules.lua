@@ -189,10 +189,6 @@ function RULES.PlateKey( plate )
 	return key:upper()
 end
 
-function RULES.CanJamPlate( requestedPlate, vehiclePlate )
-	local wanted = RULES.PlateKey( requestedPlate )
-	return wanted ~= nil and wanted == RULES.PlateKey( vehiclePlate )
-end
 
 
 function RULES.MergeSettings( defaults, saved )
@@ -272,14 +268,13 @@ function RULES.NewJamRegistry( maxJams )
 		deltas[#deltas + 1] = { netId = jam.netId, state = false }
 	end
 
-	function registry.Toggle( owner, requestedPlate, driving )
+	function registry.Toggle( owner, driving )
 		local deltas = {}
 		if ( jams[owner] ~= nil ) then
 			remove( owner, deltas )
 			return deltas
 		end
 		if ( driving == nil or driving.netId == nil or driving.netId == 0 ) then return deltas end
-		if ( requestedPlate ~= nil and not RULES.CanJamPlate( requestedPlate, driving.plate ) ) then return deltas end
 		if ( count >= maxJams ) then return deltas end
 		jams[owner] = { veh = driving.veh, netId = driving.netId }
 		count = count + 1

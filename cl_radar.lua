@@ -81,12 +81,12 @@ end
 
 local jammedNetIds = {}
 
-RegisterNetEvent( "wk_wars2x:JamUpdate", function( netId, state )
+RegisterNetEvent( "wk:jamUpdate", function( netId, state )
 	if ( type( netId ) ~= "number" or type( state ) ~= "boolean" ) then return end
 	jammedNetIds[netId] = state or nil
 end )
 
-RegisterNetEvent( "wk_wars2x:JamList", function( list )
+RegisterNetEvent( "wk:jamList", function( list )
 	jammedNetIds = {}
 	if ( type( list ) ~= "table" ) then return end
 	for i = 1, math.min( #list, 512 ) do
@@ -95,7 +95,7 @@ RegisterNetEvent( "wk_wars2x:JamList", function( list )
 end )
 
 CreateThread( function()
-	TriggerServerEvent( "wk_wars2x:RequestJammedList" )
+	TriggerServerEvent( "wk:requestJamList" )
 end )
 
 function RADAR:IsVehicleJammed( veh )
@@ -487,15 +487,11 @@ function RADAR:SetPowerState( state, instantOverride )
 
 	-- Only power up if the system is not already powering up
 	if ( not self:IsPoweringUp() and currentState ~= state ) then
-		TriggerEvent( "wk:integration:powerToggle", state )
-
 		-- Toggle the power variable
 		self.vars.power = state
 
 		-- Send the NUI message to toggle the power
 		SendNUIMessage( { _type = "radarPower", state = state, override = instantOverride, fast = self:IsFastDisplayEnabled() } )
-
-		TriggerServerEvent( "wk_wars2x:ActiveRadarsTable", GetPlayerServerId( PlayerId() ), state )
 
 		-- Power is now turned on
 		if ( self:IsPowerOn() ) then
@@ -595,14 +591,7 @@ function RADAR:SetThreadWaitTime( time ) self.vars.threadWaitTime = time end
 
 -- Returns/sets the radr's display hidden state
 function RADAR:GetDisplayHidden() return self.vars.hidden end
-function RADAR:SetDisplayHidden( state )
-	local changed = self.vars.hidden ~= state
-	self.vars.hidden = state
-
-	if ( changed and self:IsPowerOn() ) then
-		TriggerServerEvent( "wk_wars2x:ActiveRadarsTableHidden", GetPlayerServerId( PlayerId() ), state )
-	end
-end
+function RADAR:SetDisplayHidden( state ) self.vars.hidden = state end
 
 -- Opens the remote only if the pause menu is not open and the player's vehicle state is valid, as the
 -- passenger can also open the remote, we check the config variable as well.
@@ -2028,7 +2017,7 @@ function RADAR:Main()
 				-- see if it is a particular type (e.g. if i % 2 == 0 then it's the 'fastest' vehicle)
 				for i = 1, 2 do
 					-- Create the table to store the speed and direction for this vehicle data
-					data.antennas[ant][i] = { speed = "¦¦¦", dir = 0, lock = self:IsAntennaSpeedLocked( ant ), mode = self:GetAntennaMode( ant ), dopValue = nil }
+					data.antennas[ant][i] = { speed = "¦¦¦", dir = 0, dopValue = nil }
 
 					-- If the current iteration is the number 2 ('fastest') and there's a speed locked, grab the locked speed
 					-- and direction
@@ -2102,9 +2091,6 @@ function RADAR:Main()
 
 		-- Send the update to the NUI side
 		SendNUIMessage( { _type = "update", speed = data.patrolSpeed, antennas = data.antennas } )
-
-		TriggerEvent( "Sonoran::UpdateAnt", data.antennas )
-		TriggerEvent( "wk:integration:update", data.antennas, self:IsFastDisplayEnabled() )
 	end
 end
 
