@@ -616,15 +616,6 @@ function RADAR:OpenRemote()
 
 			SYNC:SetRemoteOpenState( true )
 
-			if ( CONFIG.allow_quick_start_video ) then
-				-- Display the new user popup if we can
-				local show = GetResourceKvpInt( "wk_wars2x_new_user" )
-
-				if ( show == 0 ) then
-					SendNUIMessage( { _type = "showNewUser" } )
-				end
-			end
-
 			-- Bring focus to the NUI side
 			SetNuiFocus( true, true )
 		else
@@ -1887,12 +1878,6 @@ end )
 RegisterNUICallback( "saveUiData", function( data, cb )
 	UTIL:Log( "Saving updated UI settings data." )
 	SetResourceKvp( "wk_wars2x_ui_data", json.encode( data ) )
-	cb( "ok" )
-end )
-
--- Runs when the JavaScript side sends the quick start video has been watched
-RegisterNUICallback( "qsvWatched", function( data, cb )
-	SetResourceKvpInt( "wk_wars2x_new_user", 1 )
 	cb( "ok" )
 end )
 

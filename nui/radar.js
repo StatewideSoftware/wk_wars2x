@@ -100,13 +100,6 @@ const elements =
 	helpWeb: $( "#helpWeb" ), 
 	closeHelp: $( "#closeHelp" ), 
 
-	closeNewUser: $( "#closeNewUserMsg" ),
-	newUser: $( "#newUser" ),
-	openQsv: $( "#showQuickStartVideo" ),
-	qsvWindow: $( "#quickStart" ), 
-	qsvWeb: $( "#quickStartVideo" ),
-	closeQsv: $( "#closeQuickStart" ),
-
 	radarScaling: {
 		increase: $( "#radarIncreaseScale" ),
 		decrease: $( "#radarDecreaseScale" ),
@@ -236,8 +229,6 @@ elements.plateReaderBox.hide();
 elements.uiSettingsBox.hide(); 
 elements.keyLock.label.hide(); 
 elements.helpWindow.hide(); 
-elements.qsvWindow.hide();
-elements.newUser.hide(); 
 
 // Sets the action for the "UI SETTINGS" button on the remote to open the UI settings box
 elements.uiSettingsBtn.click( function() {
@@ -261,25 +252,6 @@ elements.closeHelp.click( function() {
 	loadHelp( false ); 
 } )
 
-// Sets the action for the "No" button on the new user popup to close the popup
-elements.closeNewUser.click( function() {
-	setEleVisible( elements.newUser, false ); 
-	sendData( "qsvWatched", {} );
-} )
-
-// Sets the action for the "Yes" button on the new user popup to open the quick start window and load the video
-elements.openQsv.click( function() {
-	setEleVisible( elements.newUser, false ); 
-	setEleVisible( elements.qsvWindow, true ); 
-	loadQuickStartVideo( true );
-} )
-
-// Sets the action for the "Close Video" button under the quick start window to close the quick start window and unload the video 
-elements.closeQsv.click( function() {
-	setEleVisible( elements.qsvWindow, false ); 
-	loadQuickStartVideo( false ); 
-	sendData( "qsvWatched", {} );
-} )
 
 
 /*------------------------------------------------------------------------------------
@@ -936,15 +908,6 @@ function loadHelp( state )
 	}
 }
 
-function loadQuickStartVideo( state )
-{
-	if ( state ) {
-		elements.qsvWeb.attr( "src", "https://www.youtube-nocookie.com/embed/B-6VD8pXNYE" ); 
-	} else {
-		elements.qsvWeb.attr( "src", "about:blank" ); 
-	}
-}
-
 
 /*------------------------------------------------------------------------------------
 	UI scaling and positioning 
@@ -1200,10 +1163,7 @@ function closeRemote()
 	setEleVisible( elements.plateReaderBox, false ); 
 	setEleVisible( elements.uiSettingsBox, false ); 
 	setEleVisible( elements.helpWindow, false );
-	setEleVisible( elements.newUser, false );
-	setEleVisible( elements.qsvWindow, false ); 
 	loadHelp( false ); 
-	loadQuickStartVideo( false );
 
 	setEleVisible( elements.remote, false );
 	
@@ -1273,9 +1233,6 @@ window.addEventListener( "message", function( event ) {
 			break; 
 		case "displayKeyLock":
 			displayKeyLock( item.state );
-			break; 
-		case "showNewUser":
-			setEleVisible( elements.newUser, true );
 			break; 
 
 		// Radar events

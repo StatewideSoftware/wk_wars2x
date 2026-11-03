@@ -46,11 +46,6 @@ CONFIG.fast_limit_first_in_menu = false
 -- When enabled, the radar will only automatically lock a speed if the caught vehicle has a real player in it.
 CONFIG.only_lock_players = false
 
--- In-game first time quick start video
--- When enabled, the player will be asked if they'd like to view the quick start video the first time they
--- open the remote.
-CONFIG.allow_quick_start_video = true
-
 -- Allow passenger view
 -- When enabled, the front seat passenger will be able to view the radar and plate reader from their end.
 CONFIG.allow_passenger_view = false
