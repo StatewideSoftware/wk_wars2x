@@ -30,6 +30,7 @@ jobs:
           mkdir -p dist/wk_wars2x
           git archive HEAD | tar -x -C dist/wk_wars2x
           rm -rf dist/wk_wars2x/.github dist/wk_wars2x/tests dist/wk_wars2x/version.json dist/wk_wars2x/.gitignore
+          test -f dist/wk_wars2x/LICENSE
           cd dist && zip -qr "wk_wars2x-${{ steps.version.outputs.version }}.zip" wk_wars2x
       - name: Release
         env:

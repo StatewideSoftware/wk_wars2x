@@ -72,6 +72,7 @@ end )
 test( "LICENSE is upstream MIT", function()
 	local license = read( "LICENSE" )
 	assert( license:find( "MIT License", 1, true ) and license:find( "Copyright (c) 2020-2021 WolfKnight", 1, true ), "LICENSE changed" )
+	assert( license:find( "Copyright (c) 2017 IllidanS4", 1, true ), "entity enumerator notice" )
 end )
 
 dofile( root .. "sh_rules.lua" )
@@ -443,7 +444,201 @@ test( "jammer server wiring", function()
 end )
 
 test( "speed calibration is off by default", function()
-	assert( read( "config.lua" ):find( "CONFIG.speedCalibration =%s*{%s*%-%-[^\n]*\n%s*enabled = false" ), "calibration default" )
+	assert( read( "config.lua" ):find( "CONFIG.speedCalibration =%s*{[^}]-\n%s*enabled = false" ), "calibration default" )
+end )
+
+local function skipQuoted( src, i, q )
+	local j, n = i + 1, #src
+	while j <= n and src:sub( j, j ) ~= q do
+		if ( src:sub( j, j ) == "\\" ) then j = j + 1 end
+		j = j + 1
+	end
+	return j + 1
+end
+
+local function luaComments( src )
+	local spans, i, n = {}, 1, #src
+	while i <= n do
+		local c = src:sub( i, i )
+		if ( src:sub( i, i + 1 ) == "--" ) then
+			local eqs = src:match( "^%[(=*)%[", i + 2 )
+			local e
+			if ( eqs ) then
+				local _, close = src:find( "]" .. eqs .. "]", i + 2, true )
+				e = close or n
+			else
+				e = ( src:find( "\n", i, true ) or n + 1 ) - 1
+			end
+			spans[#spans + 1] = { i, e }
+			i = e + 1
+		elseif ( c == '"' or c == "'" ) then
+			i = skipQuoted( src, i, c )
+		elseif ( c == "[" and src:find( "^%[=*%[", i ) ) then
+			local eqs = src:match( "^%[(=*)%[", i )
+			local _, e = src:find( "]" .. eqs .. "]", i, true )
+			i = ( e or n ) + 1
+		else
+			i = i + 1
+		end
+	end
+	return spans
+end
+
+local REGEX_PREV = "[%(,=:%[!&|%?{};%+%-%*%%<>~%^]"
+
+local function jsComments( src )
+	local spans, i, n, prev, word = {}, 1, #src, "", ""
+	while i <= n do
+		local c = src:sub( i, i )
+		local two = src:sub( i, i + 1 )
+		if ( two == "//" ) then
+			local e = ( src:find( "\n", i, true ) or n + 1 ) - 1
+			spans[#spans + 1] = { i, e }
+			i = e + 1
+		elseif ( two == "/*" ) then
+			local _, e = src:find( "*/", i + 2, true )
+			e = e or n
+			spans[#spans + 1] = { i, e }
+			i = e + 1
+		elseif ( c == '"' or c == "'" or c == "`" ) then
+			i = skipQuoted( src, i, c ); prev = c; word = ""
+		elseif ( c == "/" and ( prev == "" or prev:find( REGEX_PREV ) or word == "return" ) ) then
+			local j, inClass = i + 1, false
+			while j <= n do
+				local d = src:sub( j, j )
+				if ( d == "\\" ) then j = j + 1
+				elseif ( d == "[" ) then inClass = true
+				elseif ( d == "]" ) then inClass = false
+				elseif ( d == "/" and not inClass ) then break end
+				j = j + 1
+			end
+			i = j + 1; prev = "/"; word = ""
+		elseif ( c:find( "[%w_%$]" ) ) then
+			local w = src:match( "^[%w_%$]+", i )
+			i = i + #w; prev = w:sub( -1 ); word = w
+		else
+			if ( not c:find( "%s" ) ) then prev = c; word = "" end
+			i = i + 1
+		end
+	end
+	return spans
+end
+
+local function cssComments( src )
+	local spans, i, n = {}, 1, #src
+	while i <= n do
+		local c = src:sub( i, i )
+		if ( src:sub( i, i + 1 ) == "/*" ) then
+			local _, e = src:find( "*/", i + 2, true )
+			e = e or n
+			spans[#spans + 1] = { i, e }
+			i = e + 1
+		elseif ( c == '"' or c == "'" ) then
+			i = skipQuoted( src, i, c )
+		else
+			i = i + 1
+		end
+	end
+	return spans
+end
+
+local function htmlComments( src )
+	local spans, i = {}, 1
+	while true do
+		local s = src:find( "<!--", i, true )
+		if ( not s ) then break end
+		local _, e = src:find( "-->", s + 4, true )
+		e = e or #src
+		spans[#spans + 1] = { s, e }
+		i = e + 1
+	end
+	return spans
+end
+
+local COMMENT_SCANNERS = { lua = luaComments, js = jsComments, css = cssComments, html = htmlComments }
+
+local function commentLineCount( path, src )
+	local scan = COMMENT_SCANNERS[path:match( "%.(%w+)$" )]
+	if ( scan == nil ) then return nil end
+	local lineStarts = { 1 }
+	for pos in src:gmatch( "()\n" ) do lineStarts[#lineStarts + 1] = pos + 1 end
+	local function lineOf( pos )
+		local lo, hi = 1, #lineStarts
+		while lo < hi do
+			local mid = ( lo + hi + 1 ) // 2
+			if ( lineStarts[mid] <= pos ) then lo = mid else hi = mid - 1 end
+		end
+		return lo
+	end
+	local lines = {}
+	for _, span in ipairs( scan( src ) ) do
+		for l = lineOf( span[1] ), lineOf( span[2] ) do lines[l] = true end
+	end
+	local count = 0
+	for _ in pairs( lines ) do count = count + 1 end
+	return count
+end
+
+local function shippedCodeFiles()
+	local list = {}
+	local p = io.popen( "cd '" .. root .. "' && git ls-files -co --exclude-standard | grep -v -E '^(tests/|\\.github/)' | grep -E '\\.(lua|js|css|html)$' | sort" )
+	for line in p:lines() do list[#list + 1] = line end
+	p:close()
+	return list
+end
+
+local function commentBaseline()
+	local base = {}
+	for line in read( "tests/comment-baseline.txt" ):gmatch( "[^\n]+" ) do
+		local count, file = line:match( "^(%d+)%s+(%S+)$" )
+		assert( count, "bad baseline line: " .. line )
+		base[file] = tonumber( count )
+	end
+	return base
+end
+
+if ( arg and arg[1] == "--comment-counts" ) then
+	local files = shippedCodeFiles()
+	for i = 1, #files do print( commentLineCount( files[i], read( files[i] ) ) .. " " .. files[i] ) end
+	os.exit( 0 )
+end
+
+test( "comment scanners find comments and ignore strings", function()
+	eq( commentLineCount( "a.lua", "local a = 1 -- x\n--[[ y\nz ]] local b" ), 3 )
+	eq( commentLineCount( "a.lua", 'local a = "--x" .. [[--y]] .. \'--\'' ), 0 )
+	eq( commentLineCount( "a.js", "let a = 1; // x\n/* y */ let b" ), 2 )
+	eq( commentLineCount( "a.js", 'let u = "https://x"; let r = /[a-z]\\//g; let t = `//${ a }`; let d = a / b / c;' ), 0 )
+	eq( commentLineCount( "a.css", "a { b: c; } /* x */" ), 1 )
+	eq( commentLineCount( "a.css", 'a { background: url("//x/*.png"); }' ), 0 )
+	eq( commentLineCount( "a.html", "<p>x</p>\n<!-- a\nb -->" ), 2 )
+end )
+
+test( "shipped files add no comments beyond the upstream and fork baseline", function()
+	local base, files, over, missing = commentBaseline(), shippedCodeFiles(), {}, {}
+	for i = 1, #files do
+		local f = files[i]
+		local count = commentLineCount( f, read( f ) )
+		local allowed = base[f] or 0
+		if ( count > allowed ) then over[#over + 1] = f .. " " .. count .. " > " .. allowed end
+	end
+	for f in pairs( base ) do
+		if ( not io.open( root .. f, "rb" ) ) then missing[#missing + 1] = f end
+	end
+	assert( #files >= 15, "only " .. #files .. " shipped code files found" )
+	assert( #over == 0, "new comments: " .. table.concat( over, ", " ) )
+	assert( #missing == 0, "baseline lists missing files: " .. table.concat( missing, ", " ) )
+end )
+
+test( "workflows carry no comments", function()
+	for _, f in ipairs( { ".github/workflows/ci.yml", ".github/workflows/release.yml" } ) do
+		assert( not read( f ):find( "\n%s*#" ) and not read( f ):find( "^%s*#" ), f )
+	end
+end )
+
+test( "the release zip keeps LICENSE", function()
+	local release = read( ".github/workflows/release.yml" )
+	assert( not release:find( "dist/wk_wars2x/LICENSE", 1, true ) or release:find( "test -f dist/wk_wars2x/LICENSE", 1, true ), "LICENSE removed" )
+	has( ".github/workflows/release.yml", "test -f dist/wk_wars2x/LICENSE" )
 end )
 
 -- CASES

@@ -95,10 +95,8 @@ CONFIG.keyDefaults =
 	-- Plate reader rear lock/unlock Key
 	plate_rear_lock = "numpad6",
 
-	-- Send the front plate reader's plate to other resources (wk:sendPlate), unbound by default
 	plate_front_send = "",
 
-	-- Send the rear plate reader's plate to other resources (wk:sendPlate), unbound by default
 	plate_rear_send = ""
 }
 
@@ -185,16 +183,10 @@ CONFIG.realisticPlateScanning = true -- Set to false to disable realistic plate 
 
 CONFIG.noPlateValue = "NO PLATE" -- The value that will be displayed when a vehicle does not have a plate or is a blacklisted vehicle class
 
--- Patrol vehicle allowlist
--- Vehicle spawn names, e.g. "police", "police2", "fbi2". When this list has entries, the radar and plate reader
--- only work in these models, whatever their class. When it is empty, any emergency class vehicle works.
 CONFIG.patrolVehicleModels =
 {
 }
 
--- Patrol vehicle denylist
--- Emergency class vehicle spawn names that never get the radar, e.g. "ambulance", "firetruk". Ignored while the
--- allowlist has entries.
 CONFIG.patrolVehicleDenyModels =
 {
 }
@@ -224,6 +216,4 @@ CONFIG.speedCalibration =
 	deadZone = 0.5
 }
 
--- Plate reader line of sight
--- When enabled, the plate reader ignores vehicles hidden behind buildings or objects.
 CONFIG.plateLineOfSight = true
