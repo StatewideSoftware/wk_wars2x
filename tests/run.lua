@@ -74,6 +74,59 @@ test( "LICENSE is upstream MIT", function()
 	assert( license:find( "MIT License", 1, true ) and license:find( "Copyright (c) 2020-2021 WolfKnight", 1, true ), "LICENSE changed" )
 end )
 
+dofile( root .. "sh_rules.lua" )
+
+test( "sync relay refuses a target outside the sender's vehicle", function()
+	local cars = { [1] = 100, [2] = 100, [3] = 200, [4] = 0 }
+	local function vehicleOf( id ) return cars[id] end
+	eq( RULES.SameVehicleRelay( 1, 2, vehicleOf ), 2, "same vehicle" )
+	eq( RULES.SameVehicleRelay( 1, "2", vehicleOf ), 2, "numeric string target" )
+	eq( RULES.SameVehicleRelay( 3, 1, vehicleOf ), nil, "other vehicle" )
+	eq( RULES.SameVehicleRelay( 4, 1, vehicleOf ), nil, "sender on foot" )
+	eq( RULES.SameVehicleRelay( 1, 1, vehicleOf ), nil, "self" )
+	eq( RULES.SameVehicleRelay( 1, 9, vehicleOf ), nil, "missing player" )
+	eq( RULES.SameVehicleRelay( 1, -1, vehicleOf ), nil, "broadcast id" )
+	eq( RULES.SameVehicleRelay( 1, 2.5, vehicleOf ), nil, "fractional id" )
+	eq( RULES.SameVehicleRelay( 1, {}, vehicleOf ), nil, "table id" )
+	eq( RULES.SameVehicleRelay( 1, nil, vehicleOf ), nil, "nil id" )
+end )
+
+test( "sync argument types", function()
+	assert( RULES.IsAntenna( "front" ) and RULES.IsAntenna( "rear" ) )
+	assert( not RULES.IsAntenna( "side" ) and not RULES.IsAntenna( 1 ) and not RULES.IsAntenna( nil ) )
+	assert( RULES.IsMode( 0 ) and RULES.IsMode( 3 ) )
+	assert( not RULES.IsMode( 4 ) and not RULES.IsMode( 1.5 ) and not RULES.IsMode( "1" ) )
+	assert( RULES.IsPowerState( true ) and RULES.IsPowerState( 1 ) and not RULES.IsPowerState( "on" ) )
+	assert( RULES.IsPlainTable( { power = true, om = { beep = 0.6 }, front = { speed = 10, dir = nil } } ) )
+	assert( RULES.IsOptionalPlainTable( nil ) and RULES.IsOptionalPlainTable( { 1, 2, 3, 4 } ) )
+	assert( not RULES.IsPlainTable( "x" ) )
+	assert( not RULES.IsPlainTable( { string.rep( "a", 65 ) } ), "long string" )
+	assert( not RULES.IsPlainTable( { function() end } ), "function value" )
+	assert( not RULES.IsPlainTable( { { { { { 1 } } } } } ), "too deep" )
+	local big = {}
+	for i = 1, 65 do big[i] = i end
+	assert( not RULES.IsPlainTable( big ), "too many keys" )
+	assert( not RULES.IsPlainTable( { 0/0 } ), "nan" )
+end )
+
+test( "every sync relay handler checks its target", function()
+	local src = read( "sv_sync.lua" )
+	local handlers, guarded = 0, 0
+	for body in src:gmatch( 'AddEventHandler%( "wk_wars2x_sync:[^"]+", function%(.-\nend %)' ) do
+		handlers = handlers + 1
+		if ( body:find( "relayTarget%(" ) and not body:find( "TriggerClientEvent%([^,]+, target" ) and not body:find( "TriggerClientEvent%([^,]+, playerFor" ) ) then
+			guarded = guarded + 1
+		end
+	end
+	eq( handlers, 8, "handler count" )
+	eq( guarded, 8, "guarded handlers" )
+end )
+
+test( "NUI never writes variables with .html()", function()
+	local js = read( "nui/radar.js" )
+	assert( not js:find( "%.html%(%s*[%a_]" ), "found .html( with a variable" )
+end )
+
 -- CASES
 
 print( string.format( "%d passed, %d failed", passed, failed ) )

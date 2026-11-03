@@ -30,29 +30,21 @@
 
 ---------------------------------------------------------------------------------------]]--
 
----@param source string
----@param target number | string
-local function canHandleEvent(source, target)
-	if not source or not target then
-		return false
-	end
+local function vehicleOf( id )
+	local playerId = tostring( id )
+	if ( not DoesPlayerExist( playerId ) ) then return nil end
 
-	if not DoesPlayerExist(target) then
-		return false
-	end
+	local ped = GetPlayerPed( playerId )
+	if ( ped == 0 ) then return nil end
 
-	local srcPed = GetPlayerPed(source)
-	local vehicle = GetVehiclePedIsIn(srcPed, false)
-	if vehicle == 0 or not DoesEntityExist(vehicle) then
-		return false
-	end
+	local vehicle = GetVehiclePedIsIn( ped, false )
+	if ( vehicle == 0 or not DoesEntityExist( vehicle ) ) then return nil end
 
-	local targetPed = GetPlayerPed(target)
-	if vehicle ~= GetVehiclePedIsIn(targetPed, false) then
-		return false
-	end
+	return vehicle
+end
 
-	return true
+local function relayTarget( src, target )
+	return RULES.SameVehicleRelay( src, target, vehicleOf )
 end
 
 
@@ -61,51 +53,52 @@ end
 ----------------------------------------------------------------------------------]]--
 RegisterNetEvent( "wk_wars2x_sync:sendPowerState" )
 AddEventHandler( "wk_wars2x_sync:sendPowerState", function( target, state )
-	local stateType = type(state)
-	if stateType ~= "number" and stateType ~="boolean" then
-		return
-	end
+	if ( not RULES.IsPowerState( state ) ) then return end
 
-	if not canHandleEvent(source, target) then
-		return
-	end
+	local to = relayTarget( source, target )
+	if ( to == nil ) then return end
 
-	TriggerClientEvent( "wk_wars2x_sync:receivePowerState", target, state )
+	TriggerClientEvent( "wk_wars2x_sync:receivePowerState", to, state )
 end )
 
 RegisterNetEvent( "wk_wars2x_sync:sendAntennaPowerState" )
 AddEventHandler( "wk_wars2x_sync:sendAntennaPowerState", function( target, state, ant )
-	if not canHandleEvent(source, target) then
-		return
-	end
+	if ( type( state ) ~= "boolean" or not RULES.IsAntenna( ant ) ) then return end
 
-	TriggerClientEvent( "wk_wars2x_sync:receiveAntennaPowerState", target, state, ant )
+	local to = relayTarget( source, target )
+	if ( to == nil ) then return end
+
+	TriggerClientEvent( "wk_wars2x_sync:receiveAntennaPowerState", to, state, ant )
 end )
 
 RegisterNetEvent( "wk_wars2x_sync:sendAntennaMode" )
 AddEventHandler( "wk_wars2x_sync:sendAntennaMode", function( target, ant, mode )
-	if not canHandleEvent(source, target) then
-		return
-	end
+	if ( not RULES.IsAntenna( ant ) or not RULES.IsMode( mode ) ) then return end
 
-	TriggerClientEvent( "wk_wars2x_sync:receiveAntennaMode", target, ant, mode )
+	local to = relayTarget( source, target )
+	if ( to == nil ) then return end
+
+	TriggerClientEvent( "wk_wars2x_sync:receiveAntennaMode", to, ant, mode )
 end )
 
 RegisterNetEvent( "wk_wars2x_sync:sendLockAntennaSpeed" )
 AddEventHandler( "wk_wars2x_sync:sendLockAntennaSpeed", function( target, ant, data )
-	if not canHandleEvent(source, target) then
-		return
-	end
+	if ( not RULES.IsAntenna( ant ) or not RULES.IsOptionalPlainTable( data ) ) then return end
 
-	TriggerClientEvent( "wk_wars2x_sync:receiveLockAntennaSpeed", target, ant, data )
+	local to = relayTarget( source, target )
+	if ( to == nil ) then return end
+
+	TriggerClientEvent( "wk_wars2x_sync:receiveLockAntennaSpeed", to, ant, data )
 end )
 
 RegisterNetEvent( "wk_wars2x_sync:sendLockCameraPlate" )
 AddEventHandler( "wk_wars2x_sync:sendLockCameraPlate", function( target, cam, data )
-	if not canHandleEvent(source, target) then
-		return
-	end
-	TriggerClientEvent( "wk_wars2x_sync:receiveLockCameraPlate", target, cam, data )
+	if ( not RULES.IsAntenna( cam ) or not RULES.IsOptionalPlainTable( data ) ) then return end
+
+	local to = relayTarget( source, target )
+	if ( to == nil ) then return end
+
+	TriggerClientEvent( "wk_wars2x_sync:receiveLockCameraPlate", to, cam, data )
 end )
 
 
@@ -114,26 +107,29 @@ end )
 ----------------------------------------------------------------------------------]]--
 RegisterNetEvent( "wk_wars2x_sync:requestRadarData" )
 AddEventHandler( "wk_wars2x_sync:requestRadarData", function( target )
-	if not canHandleEvent(source, target) then
-		return
-	end
+	local src = source
+	local to = relayTarget( src, target )
+	if ( to == nil ) then return end
 
-	TriggerClientEvent( "wk_wars2x_sync:getRadarDataFromDriver", target, source )
+	TriggerClientEvent( "wk_wars2x_sync:getRadarDataFromDriver", to, src )
 end )
 
 RegisterNetEvent( "wk_wars2x_sync:sendRadarDataForPassenger" )
 AddEventHandler( "wk_wars2x_sync:sendRadarDataForPassenger", function( playerFor, data )
-	if not canHandleEvent(source, playerFor) then
-		return
-	end
+	if ( not RULES.IsPlainTable( data ) ) then return end
 
-	TriggerClientEvent( "wk_wars2x_sync:receiveRadarData", playerFor, data )
+	local to = relayTarget( source, playerFor )
+	if ( to == nil ) then return end
+
+	TriggerClientEvent( "wk_wars2x_sync:receiveRadarData", to, data )
 end )
 
 RegisterNetEvent( "wk_wars2x_sync:sendUpdatedOMData" )
 AddEventHandler( "wk_wars2x_sync:sendUpdatedOMData", function( playerFor, data )
-	if not canHandleEvent(source, playerFor) then
-		return
-	end
-	TriggerClientEvent( "wk_wars2x_sync:receiveUpdatedOMData", playerFor, data )
+	if ( not RULES.IsPlainTable( data ) ) then return end
+
+	local to = relayTarget( source, playerFor )
+	if ( to == nil ) then return end
+
+	TriggerClientEvent( "wk_wars2x_sync:receiveUpdatedOMData", to, data )
 end )
