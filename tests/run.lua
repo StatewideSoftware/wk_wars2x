@@ -127,6 +127,36 @@ test( "NUI never writes variables with .html()", function()
 	assert( not js:find( "%.html%(%s*[%a_]" ), "found .html( with a variable" )
 end )
 
+local function has( file, needle )
+	assert( read( file ):find( needle, 1, true ), file .. " is missing: " .. needle )
+end
+
+test( "upstream plate events keep their first three arguments", function()
+	has( "cl_plate_reader.lua", 'TriggerServerEvent( "wk:onPlateScanned", cam, plate, index, ' )
+	has( "cl_plate_reader.lua", 'TriggerServerEvent( "wk:onPlateLocked", cam, self:GetPlate( cam ), self:GetIndex( cam ), ' )
+	has( "cl_plate_reader.lua", 'RegisterNetEvent( "wk:togglePlateLock" )' )
+	has( "sv_exports.lua", "function TogglePlateLock( clientId, cam, beepAudio, boloAudio )" )
+	has( "fxmanifest.lua", 'server_export "TogglePlateLock"' )
+end )
+
+test( "Sonoran compatibility names", function()
+	has( "cl_radar.lua", 'TriggerEvent( "wk:integration:powerToggle", state )' )
+	has( "cl_radar.lua", 'TriggerEvent( "wk:integration:update", data.antennas, self:IsFastDisplayEnabled() )' )
+	has( "cl_radar.lua", 'TriggerEvent( "Sonoran::UpdateAnt", data.antennas )' )
+	has( "cl_radar.lua", "lock = self:IsAntennaSpeedLocked( ant ), mode = self:GetAntennaMode( ant )" )
+	has( "fxmanifest.lua", 'server_export "getVersionData"' )
+	has( "sv_exports.lua", "function getVersionData()" )
+	has( "sv_exports.lua", '"wk_wars2x:GetActiveRadarsTable"' )
+	has( "sv_exports.lua", '"wk_wars2x:ReturnActiveRadarTable"' )
+end )
+
+test( "active radar table trusts the server source, not the client id", function()
+	local src = read( "sv_exports.lua" )
+	assert( not src:find( "ActiveRadars%[%s*id%s*%]" ), "keyed by client id" )
+	has( "sv_exports.lua", "ActiveRadars[src] = state" )
+	has( "sv_exports.lua", '"playerDropped"' )
+end )
+
 -- CASES
 
 print( string.format( "%d passed, %d failed", passed, failed ) )

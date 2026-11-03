@@ -311,16 +311,15 @@ function RADAR:SetPowerState( state, instantOverride )
 
 	-- Only power up if the system is not already powering up
 	if ( not self:IsPoweringUp() and currentState ~= state ) then
-		-- Triggers an event to integration with the state true = on | false = off
-		TriggerEvent('wk:integration:powerToggle', state)
+		TriggerEvent( "wk:integration:powerToggle", state )
+
 		-- Toggle the power variable
 		self.vars.power = state
 
 		-- Send the NUI message to toggle the power
 		SendNUIMessage( { _type = "radarPower", state = state, override = instantOverride, fast = self:IsFastDisplayEnabled() } )
 
-		-- Send the power state to the server
-		TriggerServerEvent('wk_wars2x:ActiveRadarsTable', GetPlayerServerId(PlayerId()), state)
+		TriggerServerEvent( "wk_wars2x:ActiveRadarsTable", GetPlayerServerId( PlayerId() ), state )
 
 		-- Power is now turned on
 		if ( self:IsPowerOn() ) then
@@ -331,6 +330,7 @@ function RADAR:SetPowerState( state, instantOverride )
 			if ( not instantOverride ) then
 				-- Tell the system the radar is 'powering up'
 				self:SetPoweringUpState( true )
+
 				-- Set a 2 second countdown
 				Citizen.SetTimeout( 2000, function()
 					-- Tell the system the radar has 'powered up'
@@ -403,10 +403,12 @@ function RADAR:SetThreadWaitTime( time ) self.vars.threadWaitTime = time end
 
 -- Returns/sets the radr's display hidden state
 function RADAR:GetDisplayHidden() return self.vars.hidden end
-function RADAR:SetDisplayHidden( state ) self.vars.hidden = state
-	-- Returns/sets the radar's active state
-	if RADAR:IsPowerOn() then
-		TriggerServerEvent('wk_wars2x:ActiveRadarsTableHidden', GetPlayerServerId(PlayerId()), state)
+function RADAR:SetDisplayHidden( state )
+	local changed = self.vars.hidden ~= state
+	self.vars.hidden = state
+
+	if ( changed and self:IsPowerOn() ) then
+		TriggerServerEvent( "wk_wars2x:ActiveRadarsTableHidden", GetPlayerServerId( PlayerId() ), state )
 	end
 end
 
@@ -1719,17 +1721,8 @@ function RADAR:Main()
 				-- see if it is a particular type (e.g. if i % 2 == 0 then it's the 'fastest' vehicle)
 				for i = 1, 2 do
 					-- Create the table to store the speed and direction for this vehicle data
-					--[[
-						EDITS BY SONORAN SOFTWARE:
-						Added "lock" to data.antennas array
-						Added "mode" to data.antennas array
-						"mode" will transmit the current mode (opp or same) of the respected antenna | (STRING) = 'opp' or 'same'
-						"lock" will transmit the "locked" status of the respected antenna (BOOLEAN)
-						true: antenna is currently locked
-						false: antenna is not currently locked
-						Example: data.antennas['front'][1].lock
-					]]
-					data.antennas[ant][i] = { speed = "¦¦¦", dir = 0, lock = self:IsAntennaSpeedLocked( ant ), mode = self:GetAntennaMode( ant )}
+					data.antennas[ant][i] = { speed = "¦¦¦", dir = 0, lock = self:IsAntennaSpeedLocked( ant ), mode = self:GetAntennaMode( ant ) }
+
 					-- If the current iteration is the number 2 ('fastest') and there's a speed locked, grab the locked speed
 					-- and direction
 					if ( i == 2 and self:IsAntennaSpeedLocked( ant ) ) then
@@ -1751,12 +1744,14 @@ function RADAR:Main()
 							local ownH = UTIL:Round( GetEntityHeading( PLY.veh ), 0 )
 							local tarH = UTIL:Round( GetEntityHeading( av[ant][i].veh ), 0 )
 							data.antennas[ant][i].dir = UTIL:GetEntityRelativeDirection( ownH, tarH )
+
 							-- Set the internal antenna data as this actual dataset is valid
 							if ( i % 2 == 0 ) then
 								self:SetAntennaFastData( ant, data.antennas[ant][i].speed, data.antennas[ant][i].dir )
 							else
 								self:SetAntennaData( ant, data.antennas[ant][i].speed, data.antennas[ant][i].dir )
 							end
+
 							-- Lock the speed automatically if the fast limit system is allowed
 							if ( self:IsFastLimitAllowed() ) then
 								-- Make sure the speed is larger than the limit, and that there isn't already a locked speed
@@ -1784,13 +1779,9 @@ function RADAR:Main()
 
 		-- Send the update to the NUI side
 		SendNUIMessage( { _type = "update", speed = data.patrolSpeed, antennas = data.antennas } )
-		---------------------------------------
-		-- Added by Sonoran Software Systems --
-		-- Adds needed compatibility for ------
-		------- Sonoran Radar script ----------
-		-- print('data', json.encode(data.antennas))
 
-		TriggerEvent('wk:integration:update', data.antennas, RADAR:IsFastDisplayEnabled())
+		TriggerEvent( "Sonoran::UpdateAnt", data.antennas )
+		TriggerEvent( "wk:integration:update", data.antennas, self:IsFastDisplayEnabled() )
 	end
 end
 

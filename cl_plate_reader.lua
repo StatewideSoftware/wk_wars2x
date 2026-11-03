@@ -147,12 +147,28 @@ function READER:LockCam( cam, playBeep, isBolo, override )
 			end
 
 			-- Trigger an event so developers can hook into the scanner every time a plate is locked
-			TriggerServerEvent( "wk:onPlateLocked", cam, self:GetPlate( cam ), self:GetIndex( cam ) )
+			TriggerServerEvent( "wk:onPlateLocked", cam, self:GetPlate( cam ), self:GetIndex( cam ), self:GetScanInfo( cam ) )
 		end
 
 		-- Tell the NUI side to show/hide the lock icon
 		SendNUIMessage( { _type = "lockPlate", cam = cam, state = self:GetCamLocked( cam ), isBolo = isBolo } )
 	end
+end
+
+local camVehicles = {}
+
+function READER:SetCamVehicle( cam, veh ) camVehicles[cam] = veh end
+
+function READER:GetCamVehicle( cam )
+	local veh = camVehicles[cam]
+	if ( veh ~= nil and DoesEntityExist( veh ) ) then return veh end
+	return nil
+end
+
+function READER:GetScanInfo( cam )
+	local veh = self:GetCamVehicle( cam )
+	if ( veh == nil ) then return { veh = 0 } end
+	return { class = GetVehicleClass( veh ), veh = veh }
 end
 
 -- Returns if the plate reader system can perform tasks
@@ -274,6 +290,8 @@ function READER:Main()
 						-- Set the plate index for the current reader
 						self:SetIndex( cam, index )
 
+						self:SetCamVehicle( cam, veh )
+
 						-- Automatically lock the plate if the scanned plate matches the BOLO
 						if ( plate == self:GetBoloPlate() ) then
 							self:LockCam( cam, false, true )
@@ -287,7 +305,7 @@ function READER:Main()
 						-- If we use Sonoran CAD, reduce the plate events to just player's vehicle, otherwise life as normal
 						if ( ( CONFIG.use_sonorancad and ( UTIL:IsPlayerInVeh( veh ) or IsVehiclePreviouslyOwnedByPlayer( veh ) ) and GetVehicleClass( veh ) ~= 18 ) or not CONFIG.use_sonorancad ) then
 							-- Trigger the event so developers can hook into the scanner every time a plate is scanned
-							TriggerServerEvent( "wk:onPlateScanned", cam, plate, index, {class = GetVehicleClass(veh), veh = veh} )
+							TriggerServerEvent( "wk:onPlateScanned", cam, plate, index, self:GetScanInfo( cam ) )
 						end
 					end
 				end
