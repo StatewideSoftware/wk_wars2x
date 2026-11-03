@@ -161,7 +161,7 @@ function RADAR:GetOMTableData()	return self.vars.settings end
 -- Sets the operator menu settings table within the radar's main variables table
 function RADAR:SetOMTableData( data )
 	if ( type( data ) == "table" ) then
-		self.vars.settings = data
+		self.vars.settings = RULES.MergeSettings( self.defaultSettings, data )
 		self:UpdateOptionIndexes( false )
 	end
 end

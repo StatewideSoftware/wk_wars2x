@@ -249,6 +249,29 @@ RegisterNUICallback( "togglePlateReaderDisplay", function( data, cb )
 	cb( "ok" )
 end )
 
+local lastPlateSend = 0
+
+function READER:SendPlate( cam )
+	if ( not RULES.IsAntenna( cam ) or not PLY:VehicleStateValid() or not self:CanPerformMainTask() ) then return end
+
+	local plate = RULES.TrimPlate( self:GetPlate( cam ) )
+	if ( plate == nil or plate == "" or plate == CONFIG.noPlateValue ) then return end
+
+	local now = GetGameTimer()
+	if ( now - lastPlateSend < 1000 ) then return end
+	lastPlateSend = now
+
+	TriggerServerEvent( "wk:sendPlate", plate, cam )
+	SendNUIMessage( { _type = "audio", name = "beep", vol = RADAR:GetSettingValue( "plateAudio" ) } )
+end
+
+RegisterNUICallback( "sendPlate", function( data, cb )
+	if ( type( data ) == "table" ) then
+		READER:SendPlate( data.cam )
+	end
+	cb( "ok" )
+end )
+
 -- Runs when the "Set BOLO Plate" button is pressed on the plate reader box
 RegisterNUICallback( "setBoloPlate", function( plate, cb )
 	-- Set the BOLO plate
@@ -282,7 +305,7 @@ function READER:Main()
 			local cam = self:GetCamFromNum( i )
 
 			-- Only proceed to read a plate if the hit entity is a valid vehicle and the current camera isn't locked
-			if ( DoesEntityExist( veh ) and IsEntityAVehicle( veh ) and not self:GetCamLocked( cam ) ) then
+			if ( DoesEntityExist( veh ) and IsEntityAVehicle( veh ) and not self:GetCamLocked( cam ) and ( not CONFIG.plateLineOfSight or HasEntityClearLosToEntity( PLY.veh, veh, 17 ) ) ) then
 				-- Get the heading of the player's vehicle and the hit vehicle
 				local ownH = UTIL:Round( GetEntityHeading( PLY.veh ), 0 )
 				local tarH = UTIL:Round( GetEntityHeading( veh ), 0 )
@@ -304,6 +327,8 @@ function READER:Main()
 					-- Get the licence plate index from the vehicle
 					local index = GetVehicleNumberPlateTextIndex( veh )
 
+					self:SetCamVehicle( cam, veh )
+
 					-- Only update the stored plate if it's different, otherwise we'd keep sending a NUI message to update the displayed
 					-- plate and image even though they're the same
 					if ( self:GetPlate( cam ) ~= plate ) then
@@ -312,8 +337,6 @@ function READER:Main()
 
 						-- Set the plate index for the current reader
 						self:SetIndex( cam, index )
-
-						self:SetCamVehicle( cam, veh )
 
 						-- Automatically lock the plate if the scanned plate matches the BOLO
 						if ( self:GetBoloPlate( plate ) ) then

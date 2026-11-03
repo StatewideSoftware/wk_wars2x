@@ -61,9 +61,12 @@ shared_script "sh_rules.lua"
 server_script "sv_version_check.lua"
 server_script "sv_exports.lua"
 server_script "sv_sync.lua"
+server_script "sv_events.lua"
 server_export "TogglePlateLock"
 server_export "getVersionData"
 server_export "SetPlateLock"
+server_export "SetPlayerJam"
+server_export "IsPlateJammed"
 
 -- Run the client scripts
 client_script "config.lua"

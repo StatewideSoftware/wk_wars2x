@@ -1205,6 +1205,10 @@ const plateAlertSeverities = [ "info", "warning", "critical" ];
 const plateAlertDuration = 10000;
 var plateAlertTimeout;
 
+$( "#frontPlate, #rearPlate" ).on( "dblclick", function() {
+	sendData( "sendPlate", { cam: this.id === "frontPlate" ? "front" : "rear" } );
+} );
+
 function showPlateAlert( alert )
 {
 	if ( !alert || typeof alert.title !== "string" ) return;

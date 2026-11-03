@@ -93,7 +93,13 @@ CONFIG.keyDefaults =
 	plate_front_lock = "numpad9",
 
 	-- Plate reader rear lock/unlock Key
-	plate_rear_lock = "numpad6"
+	plate_rear_lock = "numpad6",
+
+	-- Send the front plate reader's plate to other resources (wk:sendPlate), unbound by default
+	plate_front_send = "",
+
+	-- Send the rear plate reader's plate to other resources (wk:sendPlate), unbound by default
+	plate_rear_send = ""
 }
 
 -- Here you can change the default values for the operator menu, do note, if any of these values are not
@@ -217,3 +223,7 @@ CONFIG.speedCalibration =
 	-- Any calculated speed below this display-unit value is treated as 0.
 	deadZone = 0.5
 }
+
+-- Plate reader line of sight
+-- When enabled, the plate reader ignores vehicles hidden behind buildings or objects.
+CONFIG.plateLineOfSight = true

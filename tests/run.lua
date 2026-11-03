@@ -282,6 +282,170 @@ test( "one doppler set only", function()
 	has( "nui/radar.js", "function updateDoppler( ant, speed )" )
 end )
 
+test( "jammer: a driver can only jam their own plate", function()
+	assert( RULES.CanJamPlate( "12ABC345", " 12abc345 " ) )
+	assert( not RULES.CanJamPlate( "99ZZZ999", "12ABC345" ), "someone else's plate" )
+	assert( not RULES.CanJamPlate( "", "" ), "empty" )
+	assert( not RULES.CanJamPlate( nil, "12ABC345" ), "nil" )
+	assert( not RULES.CanJamPlate( "TOOLONG99", "TOOLONG99" ), "longer than a plate" )
+end )
+
+test( "sendPlate and line of sight", function()
+	has( "cl_plate_reader.lua", 'TriggerServerEvent( "wk:sendPlate", plate, cam )' )
+	has( "fxmanifest.lua", 'server_script "sv_events.lua"' )
+	has( "cl_radar.lua", 'RegisterKeyMapping( "radar_fr_send", "Send Front Plate", "keyboard", CONFIG.keyDefaults.plate_front_send )' )
+	has( "nui/radar.js", 'sendData( "sendPlate", { cam: this.id === "frontPlate" ? "front" : "rear" } );' )
+	has( "cl_plate_reader.lua", "( not CONFIG.plateLineOfSight or HasEntityClearLosToEntity( PLY.veh, veh, 17 ) )" )
+end )
+
+local function loadInStub( files, globals )
+	local stub
+	stub = setmetatable( {}, { __index = function() return stub end, __call = function() return nil end } )
+	local env = setmetatable( globals or {}, { __index = function( _, k )
+		local v = _G[k]
+		if ( v ~= nil ) then return v end
+		return stub
+	end } )
+	env._G = env
+	for i = 1, #files do
+		assert( load( read( files[i] ), "@" .. files[i], "t", env ) )()
+	end
+	return env
+end
+
+test( "an upstream 1.3.1 saved operator menu profile loads with the new settings", function()
+	local saved = { fastDisplay = true, same = 0.6, opp = 0.6, beep = 0.6, voice = 0.6, plateAudio = 0.6, speedType = "kmh", fastLock = false, fastLimit = 60 }
+	local env = loadInStub( { "config.lua", "sh_rules.lua", "cl_utils.lua", "cl_radar.lua" }, {
+		GetResourceKvpString = function() return "{}" end,
+		json = { decode = function() return saved end, encode = function() return "" end },
+		GetCurrentResourceName = function() return "wk_wars2x" end,
+		print = function() end
+	} )
+	local radar = env.RADAR
+	radar:UpdateOptionIndexes( true )
+	local s = radar.vars.settings
+	eq( s.speedType, "kmh", "saved value kept" )
+	eq( s.dopDirection, radar.defaultSettings.dopDirection, "dopDirection default" )
+	eq( type( s.dopAudio ), "number", "dopAudio default" )
+	for i = 1, #radar.vars.menuOptions do
+		local o = radar.vars.menuOptions[i]
+		assert( o.optionIndex ~= -1, "unresolved option index for " .. tostring( o.settingText ) )
+	end
+	saved = { speedType = 5, junk = "x" }
+	radar:UpdateOptionIndexes( true )
+	eq( radar.vars.settings.speedType, radar.defaultSettings.speedType, "wrong type falls back" )
+	eq( radar.vars.settings.junk, nil, "unknown key dropped" )
+end )
+
+test( "speed calibration applies only when enabled is true", function()
+	local env = loadInStub( { "config.lua", "sh_rules.lua", "cl_utils.lua", "cl_radar.lua" }, {
+		GetCurrentResourceName = function() return "wk_wars2x" end,
+		print = function() end
+	} )
+	local radar = env.RADAR
+	env.CONFIG.speedCalibration = { mphMultiplier = 2.0, kmhMultiplier = 2.0 }
+	eq( radar:ApplySpeedCalibration( 50 ), 50, "missing enabled" )
+	env.CONFIG.speedCalibration.enabled = "yes"
+	eq( radar:ApplySpeedCalibration( 50 ), 50, "truthy non-boolean" )
+	env.CONFIG.speedCalibration.enabled = true
+	eq( radar:ApplySpeedCalibration( 50 ), 100, "enabled" )
+end )
+
+test( "verified plate and speed lock events", function()
+	local fired, now = {}, 0
+	local inCar = { [1] = true, [2] = false }
+	local handlers = {}
+	local env = loadInStub( { "sh_rules.lua", "sv_events.lua" }, {
+		RegisterNetEvent = function( name, fn ) handlers[name] = fn end,
+		AddEventHandler = function( name, fn ) handlers[name] = fn end,
+		TriggerEvent = function( name, ... ) fired[#fired + 1] = { name, ... } end,
+		GetGameTimer = function() return now end,
+		GetPlayerPed = function( id ) return inCar[tonumber( id )] ~= nil and 10 + tonumber( id ) or 0 end,
+		GetVehiclePedIsIn = function( ped ) return inCar[ped - 10] and 99 or 0 end,
+		DoesEntityExist = function( e ) return e == 99 end
+	} )
+	local function call( name, src, ... )
+		env.source = src
+		handlers[name]( ... )
+	end
+	call( "wk:sendPlate", 1, " 12abc345 ", "front" )
+	eq( #fired, 1 ); eq( fired[1][1], "wk:sendPlateVerified" ); eq( fired[1][2], 1 ); eq( fired[1][3], "12ABC345" )
+	call( "wk:sendPlate", 1, "12ABC345", "front" )
+	eq( #fired, 1, "throttled" )
+	now = 1000
+	call( "wk:sendPlate", 1, "12ABC345", "side" )
+	call( "wk:sendPlate", 1, "WAYTOOLONGPLATE", "front" )
+	call( "wk:sendPlate", 2, "12ABC345", "front" )
+	call( "wk:sendPlate", 3, "12ABC345", "front" )
+	eq( #fired, 1, "bad cam, bad plate, on foot, missing player" )
+	call( "wk:onSpeedLocked", 1, "front", 61, 2, nil, { unit = "mph" } )
+	eq( #fired, 2 ); eq( fired[2][1], "wk:onSpeedLockedVerified" ); eq( fired[2][4], 61 ); eq( fired[2][7].unit, "mph" )
+	now = 5000
+	call( "wk:onSpeedLocked", 1, "front", 1000, 2 )
+	call( "wk:onSpeedLocked", 1, "front", 61.5, 2 )
+	call( "wk:onSpeedLocked", 1, "front", 61, 7 )
+	call( "wk:onSpeedLocked", 1, "front", 61, 2, "x", { unit = "knots" } )
+	call( "wk:onSpeedLocked", 1, "up", 61, 2 )
+	eq( #fired, 2, "out of range or bad types" )
+	env.source = 1
+	handlers["playerDropped"]()
+end )
+
+test( "jam registry: one jam per player, own plate only, cap", function()
+	local reg = RULES.NewJamRegistry( 2 )
+	local car = function( id, plate ) return { veh = id, netId = id + 1000, plate = plate } end
+	eq( #reg.Toggle( 1, "OTHER", car( 1, "MINE" ) ), 0, "someone else's plate" )
+	local d = reg.Toggle( 1, " mine ", car( 1, "MINE" ) )
+	eq( #d, 1 ); eq( d[1].netId, 1001 ); eq( d[1].state, true )
+	eq( reg.Count(), 1 )
+	d = reg.Toggle( 1, "MINE", car( 1, "MINE" ) )
+	eq( d[1].state, false, "second toggle clears" ); eq( reg.Count(), 0 )
+	reg.Toggle( 1, nil, car( 1, "A" ) )
+	reg.Toggle( 2, nil, car( 2, "B" ) )
+	eq( #reg.Toggle( 3, nil, car( 3, "C" ) ), 0, "cap reached" )
+	eq( reg.Count(), 2 )
+	eq( #reg.Toggle( 4, nil, nil ), 0, "not driving" )
+end )
+
+test( "jam registry: cleanup on drop and when no longer driving", function()
+	local reg = RULES.NewJamRegistry( 10 )
+	reg.Toggle( 1, nil, { veh = 11, netId = 111, plate = "A" } )
+	reg.Toggle( 2, nil, { veh = 22, netId = 222, plate = "B" } )
+	reg.Toggle( 3, nil, { veh = 33, netId = 333, plate = "C" } )
+	local d = reg.Drop( 1 )
+	eq( #d, 1 ); eq( d[1].netId, 111 ); eq( d[1].state, false )
+	eq( #reg.Drop( 1 ), 0, "drop twice" )
+	d = reg.Sweep( function( owner, veh ) return owner == 3 and veh == 33 end )
+	eq( #d, 1 ); eq( d[1].netId, 222 )
+	eq( reg.Count(), 1 )
+	local plates = { [33] = " c " }
+	assert( reg.IsPlateJammed( "C", function( veh ) return plates[veh] end ) )
+	plates[33] = "NEWPLATE"
+	assert( not reg.IsPlateJammed( "C", function( veh ) return plates[veh] end ), "reads the current plate" )
+end )
+
+test( "throttle", function()
+	local t = RULES.NewThrottle( 1000 )
+	assert( t.Allow( 1, 0 ) ); assert( not t.Allow( 1, 999 ) ); assert( t.Allow( 1, 1000 ) )
+	assert( t.Allow( 2, 1000 ), "per key" )
+	eq( t.Size(), 2 ); t.Clear( 1 ); eq( t.Size(), 1 )
+	assert( t.Allow( 1, 1001 ), "cleared" )
+end )
+
+test( "jammer server wiring", function()
+	local src = read( "sv_exports.lua" )
+	assert( not src:find( "SendJammedListToClient", 1, true ), "full-table broadcast" )
+	has( "sv_exports.lua", 'TriggerClientEvent( "wk_wars2x:JamUpdate", -1, deltas[i].netId, deltas[i].state )' )
+	has( "sv_exports.lua", "broadcastJams( jamRegistry.Drop( src ) )" )
+	has( "sv_exports.lua", "Wait( 5000 )" )
+	has( "cl_plate_reader.lua", "local index = GetVehicleNumberPlateTextIndex( veh )\n\n\t\t\t\t\tself:SetCamVehicle( cam, veh )" )
+	assert( not read( "cl_utils.lua" ):find( "isInArray", 1, true ) )
+end )
+
+test( "speed calibration is off by default", function()
+	assert( read( "config.lua" ):find( "CONFIG.speedCalibration =%s*{%s*%-%-[^\n]*\n%s*enabled = false" ), "calibration default" )
+end )
+
 -- CASES
 
 print( string.format( "%d passed, %d failed", passed, failed ) )

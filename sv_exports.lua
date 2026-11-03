@@ -76,6 +76,87 @@ RegisterNetEvent( "wk_wars2x:GetActiveRadarsTable", function()
 	TriggerClientEvent( "wk_wars2x:ReturnActiveRadarTable", src, next( ActiveRadars ) ~= nil and ActiveRadars or false )
 end )
 
+local MAX_JAMS = 128
+
+local jamRegistry = RULES.NewJamRegistry( MAX_JAMS )
+local jamThrottle = RULES.NewThrottle( 2000 )
+local listThrottle = RULES.NewThrottle( 2000 )
+
+local function drivenVehicle( src )
+	local ped = GetPlayerPed( tostring( src ) )
+	if ( ped == 0 ) then return nil end
+
+	local veh = GetVehiclePedIsIn( ped, false )
+	if ( veh == 0 or not DoesEntityExist( veh ) or GetPedInVehicleSeat( veh, -1 ) ~= ped ) then return nil end
+
+	return veh
+end
+
+local function broadcastJams( deltas )
+	for i = 1, #deltas do
+		TriggerClientEvent( "wk_wars2x:JamUpdate", -1, deltas[i].netId, deltas[i].state )
+	end
+end
+
+local function toggleJam( src, plate )
+	local driving = nil
+	local veh = drivenVehicle( src )
+
+	if ( veh ~= nil ) then
+		driving = { veh = veh, netId = NetworkGetNetworkIdFromEntity( veh ), plate = GetVehicleNumberPlateText( veh ) }
+	end
+
+	broadcastJams( jamRegistry.Toggle( src, plate, driving ) )
+end
+
+local function currentPlate( veh )
+	if ( veh == nil or not DoesEntityExist( veh ) ) then return nil end
+	return GetVehicleNumberPlateText( veh )
+end
+
+function SetPlayerJam( playerId, state )
+	local src = RULES.SyncTarget( playerId )
+	if ( src == nil or ( state == true ) == jamRegistry.Has( src ) ) then return jamRegistry.Has( src or 0 ) end
+
+	toggleJam( src, nil )
+	return jamRegistry.Has( src )
+end
+
+function IsPlateJammed( plate )
+	return jamRegistry.IsPlateJammed( plate, currentPlate )
+end
+
+RegisterNetEvent( "wk_wars2x:SendJammedPlate", function( plate )
+	local src = source
+	if ( type( plate ) ~= "string" ) then return end
+	if ( not jamThrottle.Allow( src, GetGameTimer() ) ) then return end
+
+	toggleJam( src, plate )
+end )
+
+RegisterNetEvent( "wk_wars2x:RequestJammedList", function()
+	local src = source
+	if ( not listThrottle.Allow( src, GetGameTimer() ) ) then return end
+
+	TriggerClientEvent( "wk_wars2x:JamList", src, jamRegistry.NetIds() )
+end )
+
+CreateThread( function()
+	while ( true ) do
+		Wait( 5000 )
+
+		if ( jamRegistry.Count() > 0 ) then
+			broadcastJams( jamRegistry.Sweep( function( owner, veh )
+				return drivenVehicle( owner ) == veh
+			end ) )
+		end
+	end
+end )
+
 AddEventHandler( "playerDropped", function()
-	ActiveRadars[source] = nil
-end ) 
+	local src = source
+	ActiveRadars[src] = nil
+	jamThrottle.Clear( src )
+	listThrottle.Clear( src )
+	broadcastJams( jamRegistry.Drop( src ) )
+end )

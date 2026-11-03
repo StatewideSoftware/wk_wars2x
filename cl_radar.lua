@@ -67,6 +67,42 @@ if ( type( CONFIG.noPlateValue ) ~= "string" ) then
 	CONFIG.noPlateValue = "NO PLATE"
 end
 
+if ( CONFIG.plateLineOfSight == nil ) then
+	CONFIG.plateLineOfSight = false
+end
+
+if ( type( CONFIG.keyDefaults.plate_front_send ) ~= "string" ) then
+	CONFIG.keyDefaults.plate_front_send = ""
+end
+
+if ( type( CONFIG.keyDefaults.plate_rear_send ) ~= "string" ) then
+	CONFIG.keyDefaults.plate_rear_send = ""
+end
+
+local jammedNetIds = {}
+
+RegisterNetEvent( "wk_wars2x:JamUpdate", function( netId, state )
+	if ( type( netId ) ~= "number" or type( state ) ~= "boolean" ) then return end
+	jammedNetIds[netId] = state or nil
+end )
+
+RegisterNetEvent( "wk_wars2x:JamList", function( list )
+	jammedNetIds = {}
+	if ( type( list ) ~= "table" ) then return end
+	for i = 1, math.min( #list, 512 ) do
+		if ( type( list[i] ) == "number" ) then jammedNetIds[list[i]] = true end
+	end
+end )
+
+CreateThread( function()
+	TriggerServerEvent( "wk_wars2x:RequestJammedList" )
+end )
+
+function RADAR:IsVehicleJammed( veh )
+	if ( next( jammedNetIds ) == nil or not NetworkGetEntityIsNetworked( veh ) ) then return false end
+	return jammedNetIds[NetworkGetNetworkIdFromEntity( veh )] == true
+end
+
 --[[----------------------------------------------------------------------------------
 	UI loading and key binds registering
 ----------------------------------------------------------------------------------]]--
@@ -162,6 +198,20 @@ local function RegisterKeyBinds()
 			end
 		end, false)
 		RegisterKeyMapping( "radar_bk_cam", "Rear Plate Reader Lock/Unlock", "keyboard", CONFIG.keyDefaults.plate_rear_lock )
+
+		RegisterCommand( "radar_fr_send", function()
+			if ( not RADAR:GetKeyLockState() ) then
+				READER:SendPlate( "front" )
+			end
+		end, false )
+		RegisterKeyMapping( "radar_fr_send", "Send Front Plate", "keyboard", CONFIG.keyDefaults.plate_front_send )
+
+		RegisterCommand( "radar_bk_send", function()
+			if ( not RADAR:GetKeyLockState() ) then
+				READER:SendPlate( "rear" )
+			end
+		end, false )
+		RegisterKeyMapping( "radar_bk_send", "Send Rear Plate", "keyboard", CONFIG.keyDefaults.plate_rear_send )
 
 		-- Toggles the key lock state
 		RegisterCommand( "radar_key_lock", function()
@@ -351,6 +401,8 @@ RADAR.vars =
 	-- Current or last doppler state that was sent to JS/NUI
 	dopplerState = false
 }
+
+RADAR.defaultSettings = RULES.MergeSettings( RADAR.vars.settings, nil )
 
 if ( not CONFIG.enable_doppler ) then
 	for i = #RADAR.vars.menuOptions, 1, -1 do
@@ -849,7 +901,7 @@ function RADAR:LoadOMData()
 	-- If the data exists, decode it and replace the operator menu table
 	if ( rawData ~= nil ) then
 		local omData = json.decode( rawData )
-		self.vars.settings = omData
+		self.vars.settings = RULES.MergeSettings( self.defaultSettings, omData )
 
 		if ( not self:IsDopplerAllowed() ) then
 			self.vars.settings["dopAudio"] = 0.0
@@ -1509,7 +1561,7 @@ end
 function RADAR:ApplySpeedCalibration( convertedSpeed )
 	local calibration = CONFIG.speedCalibration
 
-	if ( type( calibration ) ~= "table" or calibration.enabled == false ) then
+	if ( type( calibration ) ~= "table" or calibration.enabled ~= true ) then
 		return convertedSpeed
 	end
 
@@ -1563,7 +1615,7 @@ function RADAR:GetVehSpeedConverted( speed, veh )
 	convertedSpeed = self:ApplySpeedCalibration( convertedSpeed )
 
 	local calibration = CONFIG.speedCalibration
-	if ( veh ~= nil and type( calibration ) == "table" and calibration.enabled ~= false ) then
+	if ( veh ~= nil and type( calibration ) == "table" and calibration.enabled == true ) then
 		local smoothing = calibration.smoothing or 0.0
 
 		if ( smoothing > 0.0 ) then
@@ -1987,7 +2039,7 @@ function RADAR:Main()
 					-- Otherwise, continue with getting speed and direction data
 					else
 						-- The vehicle data exists for this slot
-						if ( av[ant][i] ~= nil ) then
+						if ( av[ant][i] ~= nil and not self:IsVehicleJammed( av[ant][i].veh ) ) then
 							-- Here we get the entity speed of the vehicle, the speed for this vehicle would've been obtained
 							-- and stored in the trace stage, but the speed would've only been obtained and stored once, which
 							-- means that it woulsn't be the current speed

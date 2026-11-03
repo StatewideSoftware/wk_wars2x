@@ -182,3 +182,149 @@ function RULES.IsBoloPlate( list, plate )
 	end
 	return false
 end
+
+function RULES.PlateKey( plate )
+	local key = RULES.TrimPlate( plate )
+	if ( key == nil or key == "" or #key > 8 ) then return nil end
+	return key:upper()
+end
+
+function RULES.CanJamPlate( requestedPlate, vehiclePlate )
+	local wanted = RULES.PlateKey( requestedPlate )
+	return wanted ~= nil and wanted == RULES.PlateKey( vehiclePlate )
+end
+
+
+function RULES.MergeSettings( defaults, saved )
+	local merged = {}
+	for k, v in pairs( defaults ) do merged[k] = v end
+	if ( type( saved ) ~= "table" ) then return merged end
+	for k, v in pairs( saved ) do
+		local default = defaults[k]
+		if ( default ~= nil and type( v ) == type( default ) ) then merged[k] = v end
+	end
+	return merged
+end
+
+function RULES.NewThrottle( cooldown )
+	local last = {}
+	local throttle = {}
+
+	function throttle.Allow( key, now )
+		local previous = last[key]
+		if ( previous ~= nil and now - previous < cooldown ) then return false end
+		last[key] = now
+		return true
+	end
+
+	function throttle.Clear( key )
+		last[key] = nil
+	end
+
+	function throttle.Size()
+		local count = 0
+		for _ in pairs( last ) do count = count + 1 end
+		return count
+	end
+
+	return throttle
+end
+
+local SPEED_UNITS = { mph = true, kmh = true }
+
+function RULES.ValidSendPlate( plate, cam )
+	local key = RULES.PlateKey( plate )
+	if ( key == nil or not RULES.IsAntenna( cam ) ) then return nil end
+	return key
+end
+
+function RULES.ValidSpeedLock( ant, speed, dir, plate, info )
+	if ( not RULES.IsAntenna( ant ) ) then return nil end
+	if ( type( speed ) ~= "number" or speed ~= speed or speed < 0 or speed > 999 or speed ~= math.floor( speed ) ) then return nil end
+	if ( dir ~= nil and dir ~= 0 and dir ~= 1 and dir ~= 2 ) then return nil end
+
+	local key = nil
+	if ( plate ~= nil ) then
+		key = RULES.PlateKey( plate )
+		if ( key == nil ) then return nil end
+	end
+
+	local unit = nil
+	if ( info ~= nil ) then
+		if ( type( info ) ~= "table" ) then return nil end
+		unit = info.unit
+		if ( unit ~= nil and not SPEED_UNITS[unit] ) then return nil end
+	end
+
+	return { ant = ant, speed = speed, dir = dir, plate = key, unit = unit }
+end
+
+function RULES.NewJamRegistry( maxJams )
+	local jams = {}
+	local count = 0
+	local registry = {}
+
+	local function remove( owner, deltas )
+		local jam = jams[owner]
+		if ( jam == nil ) then return end
+		jams[owner] = nil
+		count = count - 1
+		deltas[#deltas + 1] = { netId = jam.netId, state = false }
+	end
+
+	function registry.Toggle( owner, requestedPlate, driving )
+		local deltas = {}
+		if ( jams[owner] ~= nil ) then
+			remove( owner, deltas )
+			return deltas
+		end
+		if ( driving == nil or driving.netId == nil or driving.netId == 0 ) then return deltas end
+		if ( requestedPlate ~= nil and not RULES.CanJamPlate( requestedPlate, driving.plate ) ) then return deltas end
+		if ( count >= maxJams ) then return deltas end
+		jams[owner] = { veh = driving.veh, netId = driving.netId }
+		count = count + 1
+		deltas[#deltas + 1] = { netId = driving.netId, state = true }
+		return deltas
+	end
+
+	function registry.Drop( owner )
+		local deltas = {}
+		remove( owner, deltas )
+		return deltas
+	end
+
+	function registry.Sweep( stillDriving )
+		local deltas = {}
+		local stale = {}
+		for owner, jam in pairs( jams ) do
+			if ( not stillDriving( owner, jam.veh ) ) then stale[#stale + 1] = owner end
+		end
+		for i = 1, #stale do remove( stale[i], deltas ) end
+		return deltas
+	end
+
+	function registry.IsPlateJammed( plate, plateOf )
+		local key = RULES.PlateKey( plate )
+		if ( key == nil ) then return false end
+		for _, jam in pairs( jams ) do
+			if ( RULES.PlateKey( plateOf( jam.veh ) ) == key ) then return true end
+		end
+		return false
+	end
+
+	function registry.NetIds()
+		local list = {}
+		for _, jam in pairs( jams ) do list[#list + 1] = jam.netId end
+		return list
+	end
+
+	function registry.Count()
+		return count
+	end
+
+	function registry.Has( owner )
+		return jams[owner] ~= nil
+	end
+
+	return registry
+end
