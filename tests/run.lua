@@ -603,6 +603,16 @@ if ( arg and arg[1] == "--comment-counts" ) then
 	os.exit( 0 )
 end
 
+test( "font licenses ship with the fonts", function()
+	assert( read( "nui/fonts/OFL-Heebo.txt" ):find( "Copyright 2014 The Heebo Project Authors", 1, true ) )
+	assert( read( "nui/fonts/OFL-Segment7.txt" ):find( "Copyright (c) 2014, Cedric Knight", 1, true ) )
+	for _, f in ipairs( { "OFL-Heebo.txt", "OFL-Segment7.txt" } ) do
+		assert( read( "nui/fonts/" .. f ):find( "SIL OPEN FONT LICENSE Version 1.1", 1, true ), f )
+	end
+	has( ".github/workflows/release.yml", "test -f dist/wk_wars2x/nui/fonts/OFL-Heebo.txt" )
+	has( ".github/workflows/release.yml", "test -f dist/wk_wars2x/nui/fonts/OFL-Segment7.txt" )
+end )
+
 test( "comment scanners find comments and ignore strings", function()
 	eq( commentLineCount( "a.lua", "local a = 1 -- x\n--[[ y\nz ]] local b" ), 3 )
 	eq( commentLineCount( "a.lua", 'local a = "--x" .. [[--y]] .. \'--\'' ), 0 )

@@ -31,6 +31,8 @@ jobs:
           git archive HEAD | tar -x -C dist/wk_wars2x
           rm -rf dist/wk_wars2x/.github dist/wk_wars2x/tests dist/wk_wars2x/version.json dist/wk_wars2x/.gitignore
           test -f dist/wk_wars2x/LICENSE
+          test -f dist/wk_wars2x/nui/fonts/OFL-Heebo.txt
+          test -f dist/wk_wars2x/nui/fonts/OFL-Segment7.txt
           cd dist && zip -qr "wk_wars2x-${{ steps.version.outputs.version }}.zip" wk_wars2x
       - name: Release
         env:
