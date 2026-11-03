@@ -1,0 +1,25 @@
+fxmanifest.lua
+  s_ac1fe8ce0e9844::t_cf3c9b1e17ec0f 58-59
+sh_rules.lua
+  s_ac1fe8ce0e9844::t_9f4ad726371cff 1-65
+sv_sync.lua
+  s_ac1fe8ce0e9844::t_2b06f6ea5987af 33-47,56,58-59,61,66-69,71,76-79,81,86,88-91,96-101,110-112,114,119-122,124,129-135
+tests/run.lua
+  s_ac1fe8ce0e9844::t_f884e7a18ab90f 77-129
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "e57c3c414e3a2e0f1d681c11abfbebc17b65a23d",
+  "prompts": {},
+  "sessions": {
+    "s_ac1fe8ce0e9844": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6035eb7b-20ee-408a-bea7-b684f0e0da80",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Statewide Software <contact@statewide.gg>"
+    }
+  }
+}
