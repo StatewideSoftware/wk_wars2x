@@ -1,136 +1,123 @@
 # Wraith ARS 2X
-The **Wraith ARS 2X** (Wraith Advanced Radar System) is a realistic police radar that takes heavy inspiration from the real Stalker DSR 2X radar system. It includes a plethora of features from the DSR 2X such as the new operator menu, to improve the realism and experience whilst using the newest instalment from the collection of Wraith radar systems. Previously with WraithRS, vehicle speeds were only displayed in the target window, with no priority to certain vehicles (such as large and slower vehicles, or smaller and faster vehicles). The Wraith ARS 2X tracks both large and faster, smaller targets and displays the speeds of both in the target windows, meaning the radar can track 4 different speeds with both antennas turned on and transmitting. Alongside the new radar system is also a plate reader that scans in front and behind the patrol vehicle, a BOLO plate can also be set, but developers can also hook into the scanner to link it into other resources. 
+
+The Statewide radar and plate reader for FiveM, built on [Wraith ARS 2X](https://github.com/WolfKnight98/wk_wars2x) by WolfKnight. It pairs with the Statewide CAD: plate reads, locks and speed locks reach the CAD through the `statewide` resource, and the CAD can lock a plate or show an alert on the radar. It works with scripts written for upstream Wraith ARS 2X. The server makes no web requests except its version check; the in-game help manual and quick start video load from the web when a player opens them.
 
 ## Installation
-Installing the Wraith ARS 2X into your FiveM can be done by following the listed steps below. 
-1. Download the latest version of the resource from [here](https://github.com/WolfKnight98/wk_wars2x/releases)
-2. Open the zip file and place the `wk_wars2x` folder into your server's resource folder
-3. Open up your server configuration file and add `ensure wk_wars2x` to your resource start list 
+1. Download `wk_wars2x-<version>.zip` from the [releases page](https://github.com/StatewideSoftware/wk_wars2x/releases).
+2. Unzip it into your server's `resources` folder. Any folder name works.
+3. Add `ensure wk_wars2x` (or your folder name) to your server configuration.
 
-It's now installed! When you boot your server you should see a Wraith ARS 2X message as well as the version check message. 
+The resource has no dependencies.
 
 ## Default key binds
-Although these can be viewed ingame through the operator manual, the default key binds are listed below. 
-| Action                    | Key                       | Description |
-| ------------------------- | ------------------------- | ----------- |
-| Open remote               | F5                        | Opens the remote control, this only works if you are the driver of a police vehicle (must have the vehicle class VC_EMERGENCY). |
-| Close remote              | ESC or right mouse button | Closes the remote/all of the displayed UI elements, and returns focus to the game. |
-| Lock/unlock front antenna | Numpad 8                  | Locks the current speed of the front antenna. If there is a fast speed displayed, the system will lock the fast speed. Otherwise it will lock the strong speed. When you lock a speed, the radar will audibly tell you which antenna is being locked, and the relative direction of the target compared to the patrol vehicle (e.g. "Front Closing"). |
-| Lock/unlock rear antenna  | Numpad 5                  | Locks the current speed of the rear antenna. If there is a fast speed displayed, the system will lock the fast speed. Otherwise it will lock the strong speed. When you lock a speed, the radar will audibly tell you which antenna is being locked, and the relative direction of the target compared to the patrol vehicle (e.g. "Rear Away"). |
-| Lock/unlock front plate   | Numpad 9                  | Locks the plate currently caught by the front plate reader, an audible beep will also be heard unless the plate reader audio option in the operator menu is changed. |
-| Lock/unlock rear plate    | Numpad 6                  | Locks the plate currently caught by the rear plate reader, an audible beep will also be heard unless the plate reader audio option in the operator menu is changed. |
-| Toggle keylock            | L                         | Toggles the keylock state. When enabled, none of the keybinds will work until keylock is toggled again. |
+Players can change every key in GTA Settings > Key Bindings > FiveM.
 
-## Script configuration
-All of the configuration for the Wraith ARS 2X is done inside the `config.lua` file, below is a copy of the configuration file. All of the options have comments to describe what they do, along with the available options you can set. You have the ability to change the key binds for the large and small key set, the default operator menu options, and the default UI element scale and safezone. 
+| Action | Default key | Command |
+| --- | --- | --- |
+| Open remote | F5 | `radar_remote` |
+| Toggle doppler audio mute | Left Shift + open remote key | |
+| Lock/unlock front antenna | Numpad 8 | `radar_fr_ant` |
+| Lock/unlock rear antenna | Numpad 5 | `radar_bk_ant` |
+| Front antenna transmit/hold | unbound | `radar_fr_ant_st` |
+| Rear antenna transmit/hold | unbound | `radar_bk_ant_st` |
+| Lock/unlock front plate | Numpad 9 | `radar_fr_cam` |
+| Lock/unlock rear plate | Numpad 6 | `radar_bk_cam` |
+| Send front plate | unbound | `radar_fr_send` |
+| Send rear plate | unbound | `radar_bk_send` |
+| Toggle key lock | L | `radar_key_lock` |
+
+Double-clicking a plate in the plate reader also sends it. `/reset_radar_data` clears a player's saved settings; the Reset UI Positions button in UI settings brings back a window that ended up off screen.
+
+## Configuration
+Everything lives in `config.lua`. The settings added by this fork:
+
+| Setting | Default | What it does |
+| --- | --- | --- |
+| `enable_doppler` | `true` | Allows doppler audio. Each player starts with it at zero volume and turns it up in the operator menu. |
+| `blacklist` | enabled, classes 13 to 16 and 22 | Vehicle classes the plate reader shows as `noPlateValue`. |
+| `realisticPlateScanning` | `true` | Reads only the plate that faces the camera, so a car with no front plate cannot be read from the front. |
+| `noPlateValue` | `"NO PLATE"` | Text shown when a plate cannot be read. No plate event is sent for it. |
+| `patrolVehicleModels` | empty | Spawn names allowed to use the radar. When empty, every emergency class vehicle can. |
+| `patrolVehicleDenyModels` | empty | Emergency class spawn names that never get the radar. Ignored while the allow list has entries. |
+| `speedCalibration` | off | Per-unit multiplier, offset, dead zone and smoothing. Applies only when `enabled = true`. |
+| `plateLineOfSight` | `true` | The plate reader ignores vehicles hidden behind buildings or objects. |
+| `keyDefaults.front_state`, `rear_state` | unbound | Antenna transmit/hold keys. |
+| `keyDefaults.plate_front_send`, `plate_rear_send` | unbound | Send plate keys. |
+
+Saved operator menu settings from earlier versions load as they are; settings they lack take the defaults.
+
+## Events and exports
+
+### Use the verified events
+Any player can trigger a net event from their own client with any arguments. The raw events below exist for compatibility, but a consumer that acts on them can be fed forged data. Listen to the `*Verified` server events instead.
+
+"Verified" means the server checked that the arguments are well formed, the sender is within the rate limit, and the sender is in a vehicle. It does not prove the player's job, department or duty status; check that in your own resource.
+
+Register verified events with `AddEventHandler` only, never `RegisterNetEvent`, so clients cannot trigger them.
+
+| Server event | Arguments | Fired when |
+| --- | --- | --- |
+| `wk:sendPlateVerified` | `source, plate, cam` | The operator sends a plate. `plate` is trimmed and upper case, `cam` is `"front"` or `"rear"`. At most once per second per player. |
+| `wk:onSpeedLockedVerified` | `source, ant, speed, dir, plate, info` | The operator locks a speed. `speed` is a whole number from 0 to 999 in the operator's unit, `dir` is `0` unknown, `1` same direction, `2` opposite, `plate` is the matching camera's locked plate or `nil`, `info.unit` is `"mph"` or `"kmh"`. |
+
 ```lua
--- Radar fast limit locking
--- When enabled, the player will be able to define a fast limit within the radar's menu, when a vehicle
--- exceeds the fast limit, it will be locked into the fast box. Default setting is disabled to maintain realism
-CONFIG.allow_fast_limit = true
-
--- Radar only lock players with auto fast locking
--- When enabled, the radar will only automatically lock a speed if the caught vehicle has a real player in it.
-CONFIG.only_lock_players = false
-
--- In-game first time quick start video
--- When enabled, the player will be asked if they'd like to view the quick start video the first time they
--- open the remote.
-CONFIG.allow_quick_start_video = true
-
--- Allow passenger view
--- When enabled, the front seat passenger will be able to view the radar and plate reader from their end.
-CONFIG.allow_passenger_view = true
-
--- Allow passenger control
--- Dependent on CONFIG.allow_passenger_view. When enabled, the front seat passenger will be able to open the
--- radar remote and control the radar and plate reader for themself and the driver.
-CONFIG.allow_passenger_control = true
-
--- Set this to true if you use Sonoran CAD with the WraithV2 plugin
-CONFIG.use_sonorancad = false
-
--- Sets the defaults of all keybinds
--- These keybinds can be changed by each person in their GTA Settings->Keybinds->FiveM
-CONFIG.keyDefaults =
-{
-	-- Remote control key
-	remote_control = "f5",
-
-	-- Radar key lock key
-	key_lock = "l",
-
-	-- Radar front antenna lock/unlock Key
-	front_lock = "numpad8",
-
-	-- Radar rear antenna lock/unlock Key
-	rear_lock = "numpad5",
-
-	-- Plate reader front lock/unlock Key
-	plate_front_lock = "numpad9",
-
-	-- Plate reader rear lock/unlock Key
-	plate_rear_lock = "numpad6"
-}
-
--- Here you can change the default values for the operator menu, do note, if any of these values are not
--- one of the options listed, the script will not work.
-CONFIG.menuDefaults =
-{
-	-- Should the system calculate and display faster targets
-	-- Options: true or false
-	["fastDisplay"] = true,
-
-	-- Sensitivity for each radar mode, this changes how far the antennas will detect vehicles
-	-- Options: 0.2, 0.4, 0.6, 0.8, 1.0
-	["same"] = 0.6,
-	["opp"] = 0.6,
-
-	-- The volume of the audible beep
-	-- Options: 0.0, 0.2, 0.4, 0.6, 0.8, 1.0
-	["beep"] = 0.6,
-
-	-- The volume of the verbal lock confirmation
-	-- Options: 0.0, 0.2, 0.4, 0.6, 0.8, 1.0
-	["voice"] = 0.6,
-
-	-- The volume of the plate reader audio
-	-- Options: 0.0, 0.2, 0.4, 0.6, 0.8, 1.0
-	["plateAudio"] = 0.6,
-
-	-- The speed unit used in conversions
-	-- Options: mph or kmh
-	["speedType"] = "mph",
-
-	-- The state for automatic speed locking. This requires CONFIG.allow_fast_limit to be true.
-	-- Options: true or false
-	["fastLock"] = false,
-
-	-- The speed limit required for automatic speed locking. This requires CONFIG.allow_fast_limit to be true.
-	-- Options: 0 to 200
-	["fastLimit"] = 60
-}
-
--- Here you can change the default scale of the UI elements, as well as the safezone size
-CONFIG.uiDefaults =
-{
-	-- The default scale of the UI elements.
-	-- Options: 0.25 - 2.5
-	scale =
-	{
-		radar = 0.75,
-		remote = 0.75,
-		plateReader = 0.75
-	},
-
-	-- The safezone size, must be a multiple of 5.
-	-- Options: 0 - 100
-	safezone = 20
-}
+AddEventHandler( "wk:sendPlateVerified", function( source, plate, cam )
+	if ( not IsPlayerOnDuty( source ) ) then return end
+	LookUpPlate( source, plate, cam )
+end )
 ```
 
-## Suggestions
-If there is an improvement that you think should be made, open a pull request with your modified code, I will then review your request and either accept/deny it. Code in a pull request should be well formatted and commented, it will make it much easier for others to read and understand. In the event that you want to suggest something, but don't know how to code, open an issue with the enhancement tag and then fully describe your suggestion. 
+### Raw client to server events
+Unchanged argument order from upstream 1.3.1; new arguments are appended.
 
-## Reporting issues/bugs
-Open an issue if you encounter any problems with the resource, if applicable, try to include detailed information on the issue and how to reproduce it. This will make it much easier to find and fix. 
+| Event | Arguments |
+| --- | --- |
+| `wk:onPlateScanned` | `cam, plate, index, info` |
+| `wk:onPlateLocked` | `cam, plate, index, info` |
+| `wk:onSpeedLocked` | `ant, speed, dir, plate, info` |
+| `wk:sendPlate` | `plate, cam` |
+
+`info` on the plate events is `{ v = 2, class, veh, netId, model, coords, plate }`. `veh` is the client's entity handle and means nothing on the server, so use `netId`. `plate` is trimmed. Plate events are not verified; treat them as untrusted input.
+
+### Server to client events
+| Event | Arguments | Behavior |
+| --- | --- | --- |
+| `wk:togglePlateLock` | `cam, beep, bolo` | Upstream toggle. |
+| `wk:setPlateLock` | `cam, plate, index, bolo` | Locks `cam` only when it currently shows `plate`. Leaves a different plate alone and never unlocks. |
+| `wk:showAlert` | `{ cam, plate, title, lines, severity }` | Shows an alert under the plate reader for 10 seconds. Text only, up to 6 lines of 80 characters. `severity` is `info`, `warning` or `critical`. |
+
+### Exports
+| Side | Export | Arguments | Returns |
+| --- | --- | --- | --- |
+| Server | `TogglePlateLock` | `clientId, cam, beepAudio, boloAudio` | |
+| Server | `SetPlateLock` | `clientId, cam, plate, bolo` | |
+| Server | `SetPlayerJam` | `playerId, state` | whether the player now has a jam |
+| Server | `IsPlateJammed` | `plate` | boolean |
+| Client | `GetDisplayState` | | boolean |
+| Client | `IsEitherAntennaOn` | | boolean |
+
+### Radar jamming
+A jam belongs to a driver and the vehicle they are driving. Each player can hold one jam. A jam ends when the player turns it off, leaves the driver's seat (checked when they toggle and every 5 seconds) or leaves the server. Jammed vehicles show no speed on any radar.
+
+- `SetPlayerJam( playerId, true )` jams the vehicle that player is driving; `false` clears it.
+- `IsPlateJammed( plate )` compares against each jammed vehicle's current plate, read on the server, so changing plates after jamming is reflected.
+- Clients receive `wk:jamUpdate( netId, state )` for each change and `wk:jamList( netIds )` after they ask with `wk:requestJamList`.
+
+## Upstream compatibility
+Scripts written for upstream Wraith ARS 2X 1.3.1 keep working: every upstream event and export keeps its name and argument order, and new arguments are appended. A script can tell this build apart by the `-statewide.` suffix in the resource's `version` metadata.
+
+## Upstream issues addressed
+| Issue | Change |
+| --- | --- |
+| #34, #44, #48, #55, #63 | Key binds, settings and NUI callbacks work under any folder name. |
+| #37, #42, #50, #53 | Reset UI Positions button. |
+| #47, #49, #54 | `wk:onSpeedLocked` and `wk:onSpeedLockedVerified`. |
+| #52 | Send plate key binds, double-click and `wk:sendPlateVerified`. |
+| #60 | Missing settings fall back to defaults. |
+| #39 | Server-checked radar jamming. |
+
+## License
+MIT, see `LICENSE`. The Heebo and Segment7 fonts are under the SIL Open Font License; their license files are in `nui/fonts`.
+
+## Reporting issues
+Open an issue on the [issue tracker](https://github.com/StatewideSoftware/wk_wars2x/issues) with your server build, the steps to reproduce, and any errors from the F8 console or the server console.
