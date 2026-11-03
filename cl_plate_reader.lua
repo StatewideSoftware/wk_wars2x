@@ -166,9 +166,20 @@ function READER:GetCamVehicle( cam )
 end
 
 function READER:GetScanInfo( cam )
+	local info = { v = 2, veh = 0, plate = RULES.TrimPlate( self:GetPlate( cam ) ) }
 	local veh = self:GetCamVehicle( cam )
-	if ( veh == nil ) then return { veh = 0 } end
-	return { class = GetVehicleClass( veh ), veh = veh }
+	if ( veh == nil ) then return info end
+
+	info.veh = veh
+	info.class = GetVehicleClass( veh )
+	info.model = GetEntityModel( veh )
+	info.coords = GetEntityCoords( veh )
+
+	if ( NetworkGetEntityIsNetworked( veh ) ) then
+		info.netId = NetworkGetNetworkIdFromEntity( veh )
+	end
+
+	return info
 end
 
 -- Returns if the plate reader system can perform tasks
@@ -212,6 +223,26 @@ end
 RegisterNetEvent( "wk:togglePlateLock" )
 AddEventHandler( "wk:togglePlateLock", function( cam, beep, bolo )
 	READER:LockCam( cam, beep, bolo )
+end )
+
+RegisterNetEvent( "wk:setPlateLock" )
+AddEventHandler( "wk:setPlateLock", function( cam, plate, index, bolo )
+	if ( not RULES.IsAntenna( cam ) ) then return end
+	if ( not RULES.ShouldSetPlateLock( READER:GetPlate( cam ), READER:GetCamLocked( cam ), plate ) ) then return end
+
+	READER:LockCam( cam, false, bolo == true )
+
+	if ( READER:GetCamLocked( cam ) ) then
+		SYNC:LockReaderCam( cam, READER:GetCameraDataPacket( cam ) )
+	end
+end )
+
+RegisterNetEvent( "wk:showAlert" )
+AddEventHandler( "wk:showAlert", function( payload )
+	local alert = RULES.NormalizeAlert( payload )
+	if ( alert == nil ) then return end
+
+	SendNUIMessage( { _type = "showAlert", alert = alert } )
 end )
 
 

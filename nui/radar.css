@@ -1176,3 +1176,43 @@ button:focus { outline: none; }
 	#newUser .btn_no {
 		grid-column: 3;
 	}
+
+#plateAlert {
+	display: none;
+
+	position: absolute;
+	top: 100%;
+	left: 18px;
+	right: 18px;
+
+	padding: 8px 12px;
+
+	font-family: "Heebo-Regular";
+	color: rgb( 255, 255, 255 );
+	background-color: rgba( 20, 22, 26, 0.92 );
+	border-left: 4px solid rgb( 70, 140, 220 );
+}
+	#plateAlert.warning { border-left-color: rgb( 230, 160, 40 ); }
+	#plateAlert.critical { border-left-color: rgb( 220, 50, 50 ); }
+
+	#plateAlert p,
+	#plateAlert ul {
+		margin: 0;
+		padding: 0;
+		list-style: none;
+		overflow-wrap: anywhere;
+	}
+
+	#plateAlert .plate_alert_title {
+		font-size: 18px;
+		font-weight: bold;
+	}
+
+	#plateAlert .plate_alert_plate {
+		font-size: 14px;
+		opacity: 0.8;
+	}
+
+	#plateAlert .plate_alert_lines li {
+		font-size: 15px;
+	}

@@ -49,6 +49,10 @@ function TogglePlateLock( clientId, cam, beepAudio, boloAudio )
 	TriggerClientEvent( "wk:togglePlateLock", clientId, cam, beepAudio, boloAudio )
 end
 
+function SetPlateLock( clientId, cam, plate, bolo )
+	TriggerClientEvent( "wk:setPlateLock", clientId, cam, plate, nil, bolo )
+end
+
 function getVersionData()
 	return GetResourceMetadata( GetCurrentResourceName(), "version" )
 end

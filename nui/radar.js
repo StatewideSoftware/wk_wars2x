@@ -1082,6 +1082,35 @@ $( document ).contextmenu( function() {
 } );
 
 
+const plateAlertSeverities = [ "info", "warning", "critical" ];
+const plateAlertDuration = 10000;
+var plateAlertTimeout;
+
+function showPlateAlert( alert )
+{
+	if ( !alert || typeof alert.title !== "string" ) return;
+
+	let box = $( "#plateAlert" );
+	let severity = plateAlertSeverities.includes( alert.severity ) ? alert.severity : "info";
+	let label = [ alert.cam ? alert.cam.toUpperCase() : "", alert.plate || "" ].filter( Boolean ).join( " " );
+	let list = box.find( ".plate_alert_lines" ).empty();
+
+	box.removeClass( plateAlertSeverities.join( " " ) ).addClass( severity );
+	box.find( ".plate_alert_title" ).text( alert.title );
+	box.find( ".plate_alert_plate" ).text( label );
+
+	if ( Array.isArray( alert.lines ) ) {
+		for ( let line of alert.lines ) {
+			list.append( $( "<li>" ).text( String( line ) ) );
+		}
+	}
+
+	box.show();
+
+	clearTimeout( plateAlertTimeout );
+	plateAlertTimeout = setTimeout( function() { box.hide(); }, plateAlertDuration );
+}
+
 /*------------------------------------------------------------------------------------
 	The main event listener, this is where the NUI messages sent by the LUA side arrive 
 	at, they are then handled properly via a switch/case that runs the relevant code
@@ -1151,6 +1180,9 @@ window.addEventListener( "message", function( event ) {
 		case "lockPlate":
 			setPlateLock( item.cam, item.state, item.isBolo ); 
 			break; 
+		case "showAlert":
+			showPlateAlert( item.alert );
+			break;
 			
 		// Audio events
 		case "audio":

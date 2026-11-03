@@ -63,6 +63,7 @@ server_script "sv_exports.lua"
 server_script "sv_sync.lua"
 server_export "TogglePlateLock"
 server_export "getVersionData"
+server_export "SetPlateLock"
 
 -- Run the client scripts
 client_script "config.lua"

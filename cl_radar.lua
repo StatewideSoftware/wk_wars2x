@@ -1182,6 +1182,16 @@ function RADAR:LockAntennaSpeed( ant, override, lockRegardless )
 
 			-- Lock in the speed data for the antenna
 			self:SetAntennaSpeedLock( ant, data[1], data[2], data[3], not isMenuOpen )
+
+			if ( not lockRegardless and self:IsAntennaSpeedLocked( ant ) ) then
+				local plate = nil
+
+				if ( READER:GetCamLocked( ant ) ) then
+					plate = RULES.TrimPlate( READER:GetPlate( ant ) )
+				end
+
+				TriggerServerEvent( "wk:onSpeedLocked", ant, RULES.ParseSpeed( data[1] ), data[2], plate, { unit = self:GetSettingValue( "speedType" ) } )
+			end
 		else
 			self:ResetAntennaSpeedLock( ant )
 		end
