@@ -81,8 +81,4 @@ PerformHttpRequest( "https://raw.githubusercontent.com/StatewideSoftware/wk_wars
 		print( "  ||    ^1There was an error getting the latest version information.\n^0  ||\n  \\\\\n" )
 	end
 
-	-- Warn the console if the resource has been renamed, as this will cause issues with the resource's functionality.
-	if ( GetCurrentResourceName() ~= "wk_wars2x" ) then
-		print( "^1ERROR: Resource name is not wk_wars2x, expect there to be issues with the resource. To ensure there are no issues, please leave the resource name as wk_wars2x^0\n\n" )
-	end
 end )

@@ -55,6 +55,18 @@ if ( type( CONFIG.keyDefaults.rear_state ) ~= "string" ) then
 	CONFIG.keyDefaults.rear_state = ""
 end
 
+if ( type( CONFIG.blacklist ) ~= "table" ) then
+	CONFIG.blacklist = { enable = false, classes = {} }
+end
+
+if ( CONFIG.realisticPlateScanning == nil ) then
+	CONFIG.realisticPlateScanning = false
+end
+
+if ( type( CONFIG.noPlateValue ) ~= "string" ) then
+	CONFIG.noPlateValue = "NO PLATE"
+end
+
 --[[----------------------------------------------------------------------------------
 	UI loading and key binds registering
 ----------------------------------------------------------------------------------]]--

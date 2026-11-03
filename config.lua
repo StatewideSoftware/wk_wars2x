@@ -179,13 +179,16 @@ CONFIG.realisticPlateScanning = true -- Set to false to disable realistic plate 
 
 CONFIG.noPlateValue = "NO PLATE" -- The value that will be displayed when a vehicle does not have a plate or is a blacklisted vehicle class
 
---[[----------------------------------------------------------------------------------
-    Vehicle allowlist (Patrol vehicles)
-    The radar/plate reader will ONLY work when you are inside one of these vehicles.
-    Put vehicle spawn names (model strings) here, e.g. "police", "police2", "fbi2", etc.
-
-    - If the list is EMPTY, the system will allow ALL vehicles (so you don't lock yourself out by mistake).
-----------------------------------------------------------------------------------]]--
+-- Patrol vehicle allowlist
+-- Vehicle spawn names, e.g. "police", "police2", "fbi2". When this list has entries, the radar and plate reader
+-- only work in these models, whatever their class. When it is empty, any emergency class vehicle works.
 CONFIG.patrolVehicleModels =
+{
+}
+
+-- Patrol vehicle denylist
+-- Emergency class vehicle spawn names that never get the radar, e.g. "ambulance", "firetruk". Ignored while the
+-- allowlist has entries.
+CONFIG.patrolVehicleDenyModels =
 {
 }

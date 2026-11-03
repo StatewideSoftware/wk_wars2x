@@ -215,6 +215,73 @@ test( "alert panel renders text only", function()
 	has( "nui/radar.html", 'id="plateAlert"' )
 end )
 
+test( "patrol vehicle allow and deny lists", function()
+	local police, ambulance, sultan = 1, 2, 3
+	assert( RULES.IsRadarVehicle( 18, police, {}, {} ), "emergency class default" )
+	assert( not RULES.IsRadarVehicle( 6, sultan, {}, {} ), "non-emergency default" )
+	assert( not RULES.IsRadarVehicle( 18, ambulance, {}, { [ambulance] = true } ), "denied" )
+	assert( RULES.IsRadarVehicle( 6, sultan, { [sultan] = true }, {} ), "allowlist overrides class" )
+	assert( not RULES.IsRadarVehicle( 18, police, { [sultan] = true }, {} ), "allowlist excludes others" )
+	assert( not RULES.IsRadarVehicle( 18, nil, {}, {} ), "no model" )
+end )
+
+test( "class blacklist", function()
+	local bl = { enable = true, classes = { 13, 14, 22 } }
+	assert( RULES.IsClassBlacklisted( bl, 13 ) )
+	assert( not RULES.IsClassBlacklisted( bl, 18 ) )
+	assert( not RULES.IsClassBlacklisted( { enable = false, classes = { 13 } }, 13 ) )
+	assert( not RULES.IsClassBlacklisted( nil, 13 ) )
+end )
+
+test( "front and rear plate realism", function()
+	for camSign = -1, 1, 2 do for dir = 0, 2 do
+		assert( RULES.PlateVisible( 0, camSign, dir ), "both plates" )
+	end end
+	assert( RULES.PlateVisible( 1, 1, 2 ), "front cam, oncoming: sees front" )
+	assert( not RULES.PlateVisible( 2, 1, 2 ), "front cam, oncoming, rear plate only" )
+	assert( RULES.PlateVisible( 2, 1, 1 ), "front cam, same direction: sees rear" )
+	assert( not RULES.PlateVisible( 1, 1, 1 ), "front cam, same direction, front plate only" )
+	assert( RULES.PlateVisible( 2, -1, 2 ), "rear cam, going away: sees rear" )
+	assert( RULES.PlateVisible( 1, -1, 1 ), "rear cam, following: sees front" )
+	assert( not RULES.PlateVisible( 2, -1, 1 ), "rear cam, following, rear plate only" )
+	assert( not RULES.PlateVisible( 3, 1, 2 ), "no plates" )
+end )
+
+test( "realisticPlateScanning gates the realism check", function()
+	has( "cl_plate_reader.lua", "elseif ( CONFIG.realisticPlateScanning and not RULES.PlateVisible( GetVehiclePlateType( veh ), i, dir ) ) then" )
+	has( "cl_plate_reader.lua", "if ( RULES.IsClassBlacklisted( CONFIG.blacklist, GetVehicleClass( veh ) ) ) then" )
+	has( "cl_plate_reader.lua", "and plate ~= CONFIG.noPlateValue then" )
+end )
+
+test( "multiple BOLO plates", function()
+	local list = RULES.NormalizeBoloList( { " 12ABC345", "abc", "ABC", "", 5, "TOOLONG123" } )
+	eq( #list, 2 ); eq( list[1], "12ABC345" ); eq( list[2], "ABC" )
+	assert( RULES.IsBoloPlate( list, "  abc   " ) )
+	assert( not RULES.IsBoloPlate( list, "XYZ" ) )
+	assert( not RULES.IsBoloPlate( list, nil ) )
+	eq( #RULES.NormalizeBoloList( "x" ), 0 )
+	local many = {}
+	for i = 1, 80 do many[i] = "P" .. i end
+	eq( #RULES.NormalizeBoloList( many ), 50 )
+end )
+
+test( "works under any resource folder name", function()
+	local js = read( "nui/radar.js" )
+	assert( not js:find( "https://wk_wars2x/", 1, true ), "hard-coded NUI callback host" )
+	has( "nui/radar.js", "const RESOURCE = GetParentResourceName();" )
+	has( "cl_utils.lua", "function UTIL:IsResourceNameValid()\n\treturn true\nend" )
+	assert( not read( "sv_version_check.lua" ):find( "Resource name is not wk_wars2x", 1, true ) )
+end )
+
+test( "NUI builds BOLO rows without HTML strings", function()
+	assert( not read( "nui/radar.js" ):find( "%.append%(%s*`" ), "template literal appended as HTML" )
+end )
+
+test( "one doppler set only", function()
+	assert( not io.open( root .. "nui/sounds/speed.ogg", "rb" ), "recorded doppler sample present" )
+	has( "nui/radar.js", "function updateDoppler( ant, speed )" )
+end )
+
 -- CASES
 
 print( string.format( "%d passed, %d failed", passed, failed ) )

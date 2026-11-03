@@ -100,17 +100,13 @@ function READER:SetIndex( cam, index ) self.vars.cams[cam].index = index end
 
 -- Returns the bolo plate
 function READER:GetBoloPlate( plate )
-	for _,v in ipairs(self.vars.boloPlates) do
-		if v == plate then
-			return true
-		end
-	end
-	return false
+	if ( plate == CONFIG.noPlateValue ) then return false end
+	return RULES.IsBoloPlate( self.vars.boloPlates, plate )
 end
 
 -- Sets the bolo plate to the given plate
 function READER:SetBoloPlate( plates )
-	self.vars.boloPlates = plates
+	self.vars.boloPlates = RULES.NormalizeBoloList( plates )
 	UTIL:Notify( "~b~BOLO plates updated" )
 end
 
@@ -299,41 +295,10 @@ function READER:Main()
 					-- Get the licence plate text from the vehicle
 					local plate = GetVehicleNumberPlateText( veh )
 
-					-- Check if the plate is in the blacklist, if so, set the plate to "NO PLATE"
-					local class = tonumber(GetVehicleClass( veh ))
-					if UTIL:isInArray(CONFIG.blacklist.classes, class) and CONFIG.blacklist.enable then
+					if ( RULES.IsClassBlacklisted( CONFIG.blacklist, GetVehicleClass( veh ) ) ) then
 						plate = CONFIG.noPlateValue
-					end
-
-					-- Check if the vehilce actually has a front plate and if not then don't set a plate
-					-- Looking at vehicle from the front going in the opposite direction as the vehicle
-					if i == 1 and dir == 2 then
-						local plateType = tonumber(GetVehiclePlateType( veh ))
-						if plateType ~= 0 and plateType ~= 1 then
-							plate = CONFIG.noPlateValue
-						end
-					end
-					-- Looking at vehicle from the back going in the same direction as the vehicle
-					if i == 1 and dir == 1 then
-						local plateType = tonumber(GetVehiclePlateType( veh ))
-						if plateType ~= 0 and plateType ~= 2 then
-							plate = CONFIG.noPlateValue
-						end
-					end
-
-					-- Looking at vehicle from the back going in the opposite direction as the vehicle
-					if i == -1 and dir == 2 then
-						local plateType = tonumber(GetVehiclePlateType( veh ))
-						if plateType ~= 0 and plateType ~= 2 then
-							plate = CONFIG.noPlateValue
-						end
-					end
-					-- Looking at vehicle from the front going in the same direction as the vehicle
-					if i == -1 and dir == 1 then
-						local plateType = tonumber(GetVehiclePlateType( veh ))
-						if plateType ~= 0 and plateType ~= 1 then
-							plate = CONFIG.noPlateValue
-						end
+					elseif ( CONFIG.realisticPlateScanning and not RULES.PlateVisible( GetVehiclePlateType( veh ), i, dir ) ) then
+						plate = CONFIG.noPlateValue
 					end
 
 					-- Get the licence plate index from the vehicle

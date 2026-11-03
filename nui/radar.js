@@ -871,9 +871,15 @@ elements.setBoloBtn.click( function() {
 		plate = text;
 	}
 
-	if ( !boloPlates.includes( plate ) ) {
+	if ( plate.trim() !== "" && !boloPlates.includes( plate ) ) {
 		boloPlates.push( plate );
-		elements.boloPlates.append( `<tr data-plate="${plate}"><td class="plate_text">${plate}</td><td><button class="btn" style="width: unset;" onclick="clearBoloPlate(event)">Remove</button></td></tr>` );
+
+		let row = $( "<tr>" ).attr( "data-plate", plate );
+		let remove = $( "<button>" ).addClass( "btn" ).css( "width", "unset" ).text( "Remove" ).on( "click", clearBoloPlate );
+
+		row.append( $( "<td>" ).addClass( "plate_text" ).text( plate ) );
+		row.append( $( "<td>" ).append( remove ) );
+		elements.boloPlates.append( row );
 	}
 
 	elements.boloText.val("");
@@ -881,8 +887,9 @@ elements.setBoloBtn.click( function() {
 
 // Sets the on click function for the clear BOLO button
 function clearBoloPlate( event ) {
-	const plate = event.target.parentElement.parentElement.dataset.plate;
-	event.target.parentElement.parentElement.remove();
+	const row = $( event.currentTarget ).closest( "tr" );
+	const plate = row.attr( "data-plate" );
+	row.remove();
 	boloPlates = boloPlates.filter( e => e !== plate );
 }
 

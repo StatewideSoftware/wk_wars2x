@@ -125,3 +125,60 @@ function RULES.NormalizeAlert( payload )
 		severity = severity
 	}
 end
+
+local EMERGENCY_CLASS = 18
+local PLATE_FRONT_AND_BACK = 0
+local PLATE_FRONT = 1
+local PLATE_BACK = 2
+local MAX_BOLO_PLATES = 50
+
+function RULES.IsRadarVehicle( class, model, allowSet, denySet )
+	if ( model == nil ) then return false end
+	if ( type( allowSet ) == "table" and next( allowSet ) ~= nil ) then
+		return allowSet[model] == true
+	end
+	if ( class ~= EMERGENCY_CLASS ) then return false end
+	return not ( type( denySet ) == "table" and denySet[model] == true )
+end
+
+function RULES.IsClassBlacklisted( blacklist, class )
+	if ( type( blacklist ) ~= "table" or blacklist.enable == false or type( blacklist.classes ) ~= "table" ) then return false end
+	for i = 1, #blacklist.classes do
+		if ( blacklist.classes[i] == class ) then return true end
+	end
+	return false
+end
+
+function RULES.PlateVisible( plateType, camSign, dir )
+	if ( plateType == PLATE_FRONT_AND_BACK ) then return true end
+	if ( dir ~= 1 and dir ~= 2 ) then return true end
+	local seesFront = ( camSign == 1 ) == ( dir == 2 )
+	if ( seesFront ) then return plateType == PLATE_FRONT end
+	return plateType == PLATE_BACK
+end
+
+function RULES.NormalizeBoloList( list )
+	local out, seen = {}, {}
+	if ( type( list ) ~= "table" ) then return out end
+	for i = 1, math.min( #list, MAX_BOLO_PLATES ) do
+		local plate = RULES.TrimPlate( list[i] )
+		if ( plate ~= nil and plate ~= "" and #plate <= 8 ) then
+			plate = plate:upper()
+			if ( not seen[plate] ) then
+				seen[plate] = true
+				out[#out + 1] = plate
+			end
+		end
+	end
+	return out
+end
+
+function RULES.IsBoloPlate( list, plate )
+	local wanted = RULES.TrimPlate( plate )
+	if ( wanted == nil or wanted == "" or type( list ) ~= "table" ) then return false end
+	wanted = wanted:upper()
+	for i = 1, #list do
+		if ( list[i] == wanted ) then return true end
+	end
+	return false
+end

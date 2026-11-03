@@ -151,65 +151,33 @@ function UTIL:DrawDebugText( x, y, scale, centre, text )
 	DrawText( x, y )
 end
 
--- Returns if the current resource name is valid
 function UTIL:IsResourceNameValid()
-	-- Allow renamed resources (e.g. moritz-*) without breaking keybind registration.
 	return true
 end
 
---[[----------------------------------------------------------------------------------
-    Patrol vehicle allowlist helpers
-----------------------------------------------------------------------------------]]--
-UTIL._patrolVehicleHashSet = nil
-
-local function _buildPatrolVehicleHashSet()
+local function modelSet( list )
 	local set = {}
-
-	if ( CONFIG ~= nil and type( CONFIG.patrolVehicleModels ) == "table" ) then
-		for _, name in pairs( CONFIG.patrolVehicleModels ) do
-			if ( type( name ) == "string" ) then
-				local cleaned = string.lower( name )
-				set[ GetHashKey( cleaned ) ] = true
-			end
+	if ( type( list ) ~= "table" ) then return set end
+	for i = 1, #list do
+		local name = list[i]
+		if ( type( name ) == "string" and name ~= "" ) then
+			set[GetHashKey( string.lower( name ) )] = true
 		end
 	end
-
 	return set
 end
 
--- Returns true if the vehicle is allowed to run the radar/reader.
--- If CONFIG.patrolVehicleModels is empty, this returns true for ALL vehicles.
+local patrolAllow, patrolDeny
+
 function UTIL:IsPatrolVehicle( veh )
 	if ( veh == nil or veh == 0 or not DoesEntityExist( veh ) ) then return false end
 
-	-- Lazy-build the hash set
-	if ( self._patrolVehicleHashSet == nil ) then
-		self._patrolVehicleHashSet = _buildPatrolVehicleHashSet()
+	if ( patrolAllow == nil ) then
+		patrolAllow = modelSet( CONFIG.patrolVehicleModels )
+		patrolDeny = modelSet( CONFIG.patrolVehicleDenyModels )
 	end
 
-	-- If the allowlist is empty, allow everything (failsafe).
-	local allowAll = true
-	if ( CONFIG ~= nil and type( CONFIG.patrolVehicleModels ) == "table" ) then
-		-- If there is at least one string entry, we consider it a real allowlist.
-		for _, v in pairs( CONFIG.patrolVehicleModels ) do
-			if ( type( v ) == "string" and v ~= "" ) then
-				allowAll = false
-				break
-			end
-		end
-	end
-
-	if ( allowAll ) then
-		return true
-	end
-
-	local mdl = GetEntityModel( veh )
-	return self._patrolVehicleHashSet[ mdl ] == true
-end
-
--- Clears the cached allowlist (only needed if you edit config at runtime and restart resource-less).
-function UTIL:ResetPatrolVehicleCache()
-	self._patrolVehicleHashSet = nil
+	return RULES.IsRadarVehicle( GetVehicleClass( veh ), GetEntityModel( veh ), patrolAllow, patrolDeny )
 end
 
 --[[The MIT License (MIT)
