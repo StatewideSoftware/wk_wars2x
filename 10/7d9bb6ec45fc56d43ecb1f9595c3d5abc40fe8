@@ -1,0 +1,25 @@
+cl_radar.lua
+  s_470682692282f2::t_175a3b33076e69 1045,1047
+  s_470682692282f2::t_935f34bf5c4fb8 1951-1952
+  s_470682692282f2::t_7f63fc89dc05cb 1061-1064,1066-1067,1069-1070,1072-1073,1075-1079,1084,1090-1126,1130,1135,1141,1147-1156
+  s_470682692282f2::t_d5313f73ca0fc0 1933-1934,1936-1937,1939-1940,1942-1943,1947-1948,1955
+tests/run.lua
+  s_470682692282f2::t_8d4676160c4e46 642-753,755-785
+  s_470682692282f2::t_949d109aba3641 754
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "107d9bb6ec45fc56d43ecb1f9595c3d5abc40fe8",
+  "prompts": {},
+  "sessions": {
+    "s_470682692282f2": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "188f8d5a-b7e7-4855-9a50-0b32608500be",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Statewide Software <contact@statewide.gg>"
+    }
+  }
+}
