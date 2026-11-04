@@ -572,7 +572,7 @@ function RADAR:SendSettingUpdate()
 	local antennas = {}
 
 	-- Iterate through each antenna and grab the relevant information
-	for ant in UTIL:Values( { "front", "rear" } ) do
+	for _, ant in ipairs( UTIL.ANTS ) do
 		antennas[ant] = {}
 		antennas[ant].xmit = self:IsAntennaTransmitting( ant )
 		antennas[ant].mode = self:GetAntennaMode( ant )
@@ -1513,7 +1513,7 @@ function RADAR:GetDynamicRadius( veh )
 	local mdl = GetEntityModel( veh )
 
 	-- Create a key based on the model
-	local key = tostring( mdl )
+	local key = mdl
 
 	-- Check to see if data already exists
 	local dataExists = self:DoesDynamicRadiusDataExist( key )
@@ -1641,7 +1641,7 @@ function RADAR:IsVehicleValid( veh )
 	local mdl = GetEntityModel( veh )
 
 	-- Create a key based on the model
-	local key = tostring( mdl )
+	local key = mdl
 
 	-- Check if the vehicle model is valid
 	local valid = self:GetVehicleValidity( key )
@@ -1664,13 +1664,17 @@ end
 -- Gathers all of the vehicles in the local area of the player
 function RADAR:GetAllVehicles()
 	-- Create a temporary table
-	local t = {}
+	local t, n = {}, 0
+	local pool = GetGamePool( "CVehicle" )
 
 	-- Iterate through vehicles
-	for v in UTIL:EnumerateVehicles() do
+	for i = 1, #pool do
+		local v = pool[i]
+
 		if ( self:IsVehicleValid( v ) ) then
 			-- Insert the vehicle id into the temporary table
-			table.insert( t, v )
+			n = n + 1
+			t[n] = v
 		end
 	end
 
@@ -1703,7 +1707,7 @@ function RADAR:GetVehiclesForAntenna()
 	-- Loop through and split up the vehicles based on front and rear, this is simply because the actual system
 	-- that gets all of the vehicles hit by the radar only has a relative position of either 1 or -1, which we
 	-- then convert below into an antenna string!
-	for ant in UTIL:Values( { "front", "rear" } ) do
+	for _, ant in ipairs( UTIL.ANTS ) do
 		-- Check that the antenna is actually transmitting
 		if ( self:IsAntennaTransmitting( ant ) ) then
 			-- Iterate through the captured vehicles
@@ -1727,7 +1731,7 @@ function RADAR:GetVehiclesForAntenna()
 
 	-- Now that we have all of the vehicles split into front and rear, we can iterate through both sets and get
 	-- the strongest and fastest vehicle for display
-	for ant in UTIL:Values( { "front", "rear" } ) do
+	for _, ant in ipairs( UTIL.ANTS ) do
 		-- Check that the table for the current antenna is not empty
 		if ( not UTIL:IsTableEmpty( vehs[ant] ) ) then
 			-- Get the 'strongest' vehicle for the antenna
@@ -2026,7 +2030,7 @@ function RADAR:Main()
 		data.antennas = { ["front"] = nil, ["rear"] = nil }
 
 		-- Iterate through the front and rear data and obtain the information to be displayed
-		for ant in UTIL:Values( { "front", "rear" } ) do
+		for _, ant in ipairs( UTIL.ANTS ) do
 			-- Check that the antenna is actually transmitting, no point in running all the checks below if the antenna is off
 			if ( self:IsAntennaTransmitting( ant ) ) then
 				-- Create a table for the current antenna to store the information

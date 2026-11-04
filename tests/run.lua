@@ -820,6 +820,45 @@ test( "radar display updates are sent only on change, with a heartbeat", functio
 	eq( updates(), 7, "every tick is sent while the doppler tone plays" )
 end )
 
+test( "speed formatting and rounding helpers", function()
+	local env = loadInStub( { "config.lua", "sh_rules.lua", "cl_utils.lua" }, {
+		GetCurrentResourceName = function() return "wk_wars2x" end,
+		print = function() end
+	} )
+	local U = env.UTIL
+	eq( U:Round( 4.4 ), 4 )
+	eq( U:Round( 4.6, 0 ), 4 + 1 )
+	eq( math.type( U:Round( 4.6 ) ), "integer", "whole rounding stays an integer" )
+	eq( U:Round( 4.567, 2 ), 4.57 )
+	eq( U:Round( 2.5 ), 2, "upstream rounding is kept" )
+	eq( U:Round( 90.5 ), 90, "upstream rounding is kept" )
+	eq( U:FormatSpeed( 7 ), "¦¦7" )
+	eq( U:FormatSpeed( 75 ), "¦75" )
+	eq( U:FormatSpeed( 750 ), "750" )
+	eq( U:FormatSpeed( 1000 ), "Err" )
+	eq( U:IsTableEmpty( {} ), true )
+	eq( U:IsTableEmpty( { x = 1 } ), false )
+	eq( U:IsTableEmpty( { 1 } ), false )
+	eq( #U.ANTS, 2 )
+end )
+
+test( "vehicle pool skips boats, helicopters and planes and caches by model", function()
+	local checks = 0
+	local models = { [11] = "car", [12] = "boat", [13] = "heli", [14] = "plane", [15] = "car" }
+	local env = loadInStub( { "config.lua", "sh_rules.lua", "cl_utils.lua", "cl_radar.lua" }, {
+		GetCurrentResourceName = function() return "wk_wars2x" end,
+		print = function() end,
+		GetGamePool = function( name ) eq( name, "CVehicle" ) return { 11, 12, 13, 14, 15, 11 } end,
+		GetEntityModel = function( v ) return v end,
+		IsThisModelABoat = function( m ) checks = checks + 1 return models[m] == "boat" end,
+		IsThisModelAHeli = function( m ) return models[m] == "heli" end,
+		IsThisModelAPlane = function( m ) return models[m] == "plane" end
+	} )
+	local list = env.RADAR:GetAllVehicles()
+	eq( table.concat( list, "," ), "11,15,11" )
+	eq( checks, 5, "each model is classified once" )
+end )
+
 -- CASES
 
 print( string.format( "%d passed, %d failed", passed, failed ) )

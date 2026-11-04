@@ -46,12 +46,9 @@ function UTIL:FormatSpeed( speed )
 
 	-- Convert the speed to a string
 	local text = tostring( speed )
-	local pipes = ""
 
 	-- Create a string of pipes (¦) for the number of spaces
-	for i = 1, 3 - string.len( text ) do
-		pipes = pipes .. "¦"
-	end
+	local pipes = string.rep( "¦", 3 - string.len( text ) )
 
 	-- Return the formatted speed
 	return pipes .. text
@@ -73,11 +70,7 @@ end
 
 -- Returns if the given table is empty, includes numerical and non-numerical key values
 function UTIL:IsTableEmpty( t )
-	local c = 0
-
-	for _ in pairs( t ) do c = c + 1 end
-
-	return c == 0
+	return next( t ) == nil
 end
 
 -- Credit to Deltanic for this function

@@ -538,16 +538,27 @@ function radarPower( state, override, fastDisplay )
 	Audio 
 ------------------------------------------------------------------------------------*/
 // Plays the given audio file name from the audioNames list at the given volume 
+const audioCache = {};
+
 function playAudio( name, vol )
 {
 	// Create the new audio object
-	let audio = new Audio( "sounds/" + audioNames[name] );
+	let base = audioCache[name];
+
+	if ( !base ) {
+		base = new Audio( "sounds/" + audioNames[name] );
+		base.preload = "auto";
+		audioCache[name] = base;
+	}
+
+	let audio = base.cloneNode();
 	
 	// Set the volume 
 	audio.volume = vol; 
 	
 	// Play the audio clip 
-	audio.play();
+	let p = audio.play();
+	if ( p && p.catch ) p.catch( function() {} );
 }
 
 // Plays the verbal lock, this is a separate from the function above as it plays two sounds with a delay

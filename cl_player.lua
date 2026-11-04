@@ -99,9 +99,16 @@ Citizen.CreateThread( function()
 	while ( true ) do
 		PLY.ped = PlayerPedId()
 		PLY.veh = GetVehiclePedIsIn( PLY.ped, false )
-		PLY.inDriverSeat = GetPedInVehicleSeat( PLY.veh, -1 ) == PLY.ped
-		PLY.inPassengerSeat = GetPedInVehicleSeat( PLY.veh, 0 ) == PLY.ped
-		PLY.vehClassValid = UTIL:IsPatrolVehicle( PLY.veh )
+
+		if ( PLY.veh ~= 0 ) then
+			PLY.inDriverSeat = GetPedInVehicleSeat( PLY.veh, -1 ) == PLY.ped
+			PLY.inPassengerSeat = GetPedInVehicleSeat( PLY.veh, 0 ) == PLY.ped
+			PLY.vehClassValid = UTIL:IsPatrolVehicle( PLY.veh )
+		else
+			PLY.inDriverSeat = false
+			PLY.inPassengerSeat = false
+			PLY.vehClassValid = false
+		end
 
 		Citizen.Wait( 500 )
 	end
@@ -111,7 +118,7 @@ end )
 Citizen.CreateThread( function()
 	while ( true ) do
 		-- The sync trigger should only start when the player is getting into a vehicle
-		if ( IsPedGettingIntoAVehicle( PLY.ped ) and RADAR:IsPassengerViewAllowed() ) then
+		if ( RADAR:IsPassengerViewAllowed() and IsPedGettingIntoAVehicle( PLY.ped ) ) then
 			-- Get the vehicle the player is entering
 			local vehEntering = GetVehiclePedIsEntering( PLY.ped )
 
