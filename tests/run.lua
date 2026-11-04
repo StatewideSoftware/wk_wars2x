@@ -783,6 +783,43 @@ test( "radar scan checks line of sight at most once per vehicle and only for hit
 	eq( w.losCalls, 0, "no LOS calls without a beam hit" )
 end )
 
+test( "radar display updates are sent only on change, with a heartbeat", function()
+	local sent, now = {}, 0
+	local env = loadInStub( { "config.lua", "sh_rules.lua", "cl_utils.lua", "cl_radar.lua" }, {
+		GetCurrentResourceName = function() return "wk_wars2x" end,
+		print = function() end,
+		GetGameTimer = function() return now end,
+		SendNUIMessage = function( msg ) sent[#sent + 1] = msg end
+	} )
+	local radar = env.RADAR
+	local function ants( speed, dop )
+		return { front = { { speed = speed, dir = 1, dopValue = dop }, { speed = "¦¦¦", dir = 0 } } }
+	end
+	local function updates()
+		local n = 0
+		for i = 1, #sent do if ( sent[i]._type == "update" ) then n = n + 1 end end
+		return n
+	end
+	radar:SendDisplayUpdate( "¦50", ants( "¦60", 26.8 ) )
+	radar:SendDisplayUpdate( "¦50", ants( "¦60", 26.8 ) )
+	eq( updates(), 1, "unchanged display is not resent" )
+	now = 300
+	radar:SendDisplayUpdate( "¦50", ants( "¦60", 27.1 ) )
+	eq( updates(), 2, "doppler change is sent even when the speed text is the same" )
+	radar:SendDisplayUpdate( "¦50", { front = nil } )
+	eq( updates(), 3, "antenna turning off is sent" )
+	radar:SendSettingUpdate()
+	radar:SendDisplayUpdate( "¦50", { front = nil } )
+	eq( updates(), 4, "any other radar message forces the next update" )
+	now = 1400
+	radar:SendDisplayUpdate( "¦50", { front = nil } )
+	eq( updates(), 5, "heartbeat after a second" )
+	radar.vars.dopplerState = true
+	radar:SendDisplayUpdate( "¦50", { front = nil } )
+	radar:SendDisplayUpdate( "¦50", { front = nil } )
+	eq( updates(), 7, "every tick is sent while the doppler tone plays" )
+end )
+
 -- CASES
 
 print( string.format( "%d passed, %d failed", passed, failed ) )

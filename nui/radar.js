@@ -569,11 +569,21 @@ function playLockAudio( ant, dir, vol )
 /*------------------------------------------------------------------------------------
 	Radar updating  
 ------------------------------------------------------------------------------------*/
+function setText( ele, val )
+{
+	if ( val === undefined || val === null ) return;
+
+	let n = ele[0];
+	val = String( val );
+
+	if ( n.textContent !== val ) n.textContent = val;
+}
+
 // Updates patrol speed as well as the speeds and directional arrows for the given antenna
 function updateDisplays( ps, ants )
 {
 	// Update the patrol speed
-	elements.patrolSpeed.text( ps );
+	setText( elements.patrolSpeed, ps );
 
 	// Iterate through the antenna data 
 	for ( let ant in ants ) 
@@ -584,8 +594,8 @@ function updateDisplays( ps, ants )
 			let e = elements.antennas[ant]; 
 
 			// Update the target and fast speeds
-			e.targetSpeed.text( ants[ant][0].speed ); 
-			e.fastSpeed.text( ants[ant][1].speed ); 
+			setText( e.targetSpeed, ants[ant][0].speed ); 
+			setText( e.fastSpeed, ants[ant][1].speed ); 
 
 			// Update the directional arrows
 			setAntennaDirs( ant, ants[ant][0].dir, ants[ant][1].dir );

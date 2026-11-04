@@ -259,6 +259,15 @@ end
 	NOTE - This is not a config, do not touch anything unless you know what
 	you are actually doing.
 ----------------------------------------------------------------------------------]]--
+local RawSendNUIMessage = SendNUIMessage
+local lastUpdateSig = nil
+local lastUpdateTime = 0
+
+local function SendNUIMessage( msg )
+	lastUpdateSig = nil
+	RawSendNUIMessage( msg )
+end
+
 RADAR = {}
 RADAR.vars =
 {
@@ -1958,12 +1967,43 @@ end )
 
 -- This is the main function that runs and handles all information that is sent to the NUI side for display, all
 -- speed values are converted on the Lua side into a format that is displayable using the custom font on the NUI side
+function RADAR:GetDisplaySignature( speed, antennas )
+	local parts, n = { tostring( speed ) }, 1
+
+	for _, ant in ipairs( UTIL.ANTS ) do
+		local a = antennas[ant]
+
+		if ( a ~= nil ) then
+			for i = 1, 2 do
+				local v = a[i]
+				n = n + 1
+				parts[n] = ant .. i .. ":" .. tostring( v.speed ) .. "," .. tostring( v.dir ) .. "," .. ( v.dopValue and string.format( "%.1f", v.dopValue ) or "-" )
+			end
+		end
+	end
+
+	return table.concat( parts, "|" )
+end
+
+function RADAR:SendDisplayUpdate( speed, antennas )
+	local sig = self:GetDisplaySignature( speed, antennas )
+	local now = GetGameTimer()
+
+	if ( self.vars.dopplerState or sig ~= lastUpdateSig or now - lastUpdateTime > 1000 ) then
+		RawSendNUIMessage( { _type = "update", speed = speed, antennas = antennas } )
+		lastUpdateSig = sig
+		lastUpdateTime = now
+	end
+end
+
 function RADAR:Main()
 	-- Only run any of the main code if all of the states are met, player in the driver's seat of a class 18 vehicle, and
 	-- the system has to be able to perform main tasks
 	if ( PLY:CanViewRadar() and self:CanPerformMainTask() ) then
 		-- Create a table that will be used to store all of the data to be sent to the NUI side
 		local data = {}
+
+		local ownH = nil
 
 		-- Get the player's vehicle speed
 		local entSpeed = GetEntitySpeed( PLY.veh )
@@ -2034,7 +2074,7 @@ function RADAR:Main()
 							end
 
 							-- Work out if the vehicle is closing or away
-							local ownH = UTIL:Round( GetEntityHeading( PLY.veh ), 0 )
+							ownH = ownH or UTIL:Round( GetEntityHeading( PLY.veh ), 0 )
 							local tarH = UTIL:Round( GetEntityHeading( av[ant][i].veh ), 0 )
 							data.antennas[ant][i].dir = UTIL:GetEntityRelativeDirection( ownH, tarH )
 
@@ -2071,7 +2111,7 @@ function RADAR:Main()
 		end
 
 		-- Send the update to the NUI side
-		SendNUIMessage( { _type = "update", speed = data.patrolSpeed, antennas = data.antennas } )
+		self:SendDisplayUpdate( data.patrolSpeed, data.antennas )
 	end
 end
 

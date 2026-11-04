@@ -31,6 +31,7 @@
 ---------------------------------------------------------------------------------------]]--
 
 UTIL = {}
+UTIL.ANTS = { "front", "rear" }
 
 -- Returns a number to a set number of decimal places
 function UTIL:Round( num, numDecimalPlaces )
