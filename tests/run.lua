@@ -639,6 +639,150 @@ test( "the release zip keeps LICENSE", function()
 	has( ".github/workflows/release.yml", "test -f dist/wk_wars2x/LICENSE" )
 end )
 
+local vec3mt = {}
+vec3mt.__index = vec3mt
+local function vec3( x, y, z ) return setmetatable( { x = x, y = y, z = z or 0.0 }, vec3mt ) end
+vec3mt.__sub = function( a, b ) return vec3( a.x - b.x, a.y - b.y, ( a.z or 0.0 ) - ( b.z or 0.0 ) ) end
+vec3mt.__len = function( a ) return math.sqrt( a.x * a.x + a.y * a.y + ( a.z or 0.0 ) * ( a.z or 0.0 ) ) end
+
+local function scanWorld( seed, count, opts )
+	opts = opts or {}
+	local rnd = seed
+	local function r()
+		rnd = ( rnd * 1103515245 + 12345 ) % 2147483648
+		return rnd / 2147483648
+	end
+	local w = { own = 1, ents = {}, list = {}, losCalls = 0 }
+	w.ents[1] = { pos = vec3( r() * 100, r() * 100, r() * 4 ), hdg = r() * 360, pitch = opts.pitch or ( r() * 20 - 10 ), speed = 20, mdl = 1 }
+	for i = 2, count + 1 do
+		local p = w.ents[1].pos
+		local lateral = opts.farLateral and 60.0 or 0.0
+		w.ents[i] = {
+			pos = vec3( p.x + lateral + ( r() * 2 - 1 ) * 420, p.y + ( r() * 2 - 1 ) * 420, p.z + ( r() * 2 - 1 ) * 30 ),
+			hdg = r() * 360,
+			speed = r() < 0.2 and 0.0 or r() * 50,
+			mdl = 1 + math.floor( r() * 5 ),
+			exists = r() > 0.05,
+			los = r() > 0.3
+		}
+		w.list[#w.list + 1] = i
+	end
+	if ( opts.farLateral ) then
+		local p, h = w.ents[1].pos, math.rad( w.ents[1].hdg )
+		for i = 2, count + 1 do
+			local along = ( r() * 2 - 1 ) * 300
+			w.ents[i].pos = vec3( p.x - math.sin( h ) * along + math.cos( h ) * 60.0, p.y + math.cos( h ) * along + math.sin( h ) * 60.0, p.z )
+		end
+	end
+	return w
+end
+
+local function scanEnv( w )
+	local dims = { { 1.0, 2.2, 0.8 }, { 1.1, 2.6, 0.9 }, { 1.4, 3.8, 1.6 }, { 0.5, 1.1, 0.7 }, { 1.6, 6.0, 2.0 } }
+	return loadInStub( { "config.lua", "sh_rules.lua", "cl_utils.lua", "cl_radar.lua" }, {
+		GetCurrentResourceName = function() return "wk_wars2x" end,
+		print = function() end,
+		PLY = { veh = w.own },
+		vector2 = function( x, y ) return vec3( x, y, 0.0 ) end,
+		norm = function( v ) local l = #v return vec3( v.x / l, v.y / l, 0.0 ) end,
+		dot = function( a, b ) return a.x * b.x + a.y * b.y + ( a.z or 0.0 ) * ( b.z or 0.0 ) end,
+		DoesEntityExist = function( v ) return w.ents[v] ~= nil and w.ents[v].exists ~= false end,
+		GetEntityCoords = function( v ) return w.ents[v].pos end,
+		GetEntitySpeed = function( v ) return w.ents[v].speed end,
+		GetEntityHeading = function( v ) return w.ents[v].hdg end,
+		GetEntityPitch = function( v ) return w.ents[v].pitch or 0.0 end,
+		GetEntityModel = function( v ) return w.ents[v].mdl end,
+		GetModelDimensions = function( m )
+			local d = dims[m]
+			return vec3( -d[1], -d[2], -d[3] ), vec3( d[1], d[2], d[3] )
+		end,
+		HasEntityClearLosToEntity = function( a, b )
+			w.losCalls = w.losCalls + 1
+			return w.ents[b].los
+		end,
+		GetOffsetFromEntityInWorldCoords = function( v, x, y, z )
+			local e = w.ents[v]
+			local h = math.rad( e.hdg )
+			return vec3( e.pos.x + math.cos( h ) * x - math.sin( h ) * y, e.pos.y + math.sin( h ) * x + math.cos( h ) * y, e.pos.z + z )
+		end
+	} )
+end
+
+local function referenceScan( radar, w )
+	local out = {}
+	local own = w.ents[w.own]
+	for _, ray in ipairs( radar.rayTraces ) do
+		local h = math.rad( own.hdg )
+		local function off( x, y ) return vec3( own.pos.x + math.cos( h ) * x - math.sin( h ) * y, own.pos.y + math.sin( h ) * x + math.cos( h ) * y, own.pos.z ) end
+		local s, e = off( ray.startVec.x, 0.0 ), off( ray.endVec.x, ray.endVec.y )
+		for _, v in ipairs( w.list ) do
+			local t = w.ents[v]
+			local dist = #( t.pos - s )
+			if ( t.exists ~= false and v ~= w.own and dist < radar:GetMaxCheckDist() and t.speed > 0.1 and own.pitch > -35 and own.pitch < 35 and t.los ) then
+				local radius, size = radar:GetDynamicRadius( v )
+				local rx, ry = e.x - s.x, e.y - s.y
+				local rl = math.sqrt( rx * rx + ry * ry )
+				local nx, ny = rx / rl, ry / rl
+				local cx, cy = t.pos.x - s.x, t.pos.y - s.y
+				local tp = cx * nx + cy * ny
+				local opp = cx * cx + cy * cy - tp * tp
+				if ( opp < radius * radius and not ( math.sqrt( cx * cx + cy * cy ) - radius * 2 > rl ) ) then
+					local rel = tp > 8.0 and 1 or ( tp < -8.0 and -1 or 0 )
+					local hd = math.abs( ( own.hdg - t.hdg + 180 ) % 360 - 180 )
+					local blocked = ( rel == 1 and hd > 45 and hd < 135 ) or ( rel == -1 and hd > 45 and ( hd < 135 or hd > 215 ) )
+					if ( not blocked ) then
+						out[#out + 1] = { veh = v, relPos = rel, dist = dist, speed = t.speed, size = size, rayType = ray.rayType }
+					end
+				end
+			end
+		end
+	end
+	return out
+end
+
+local function runScan( radar, w )
+	for _, ray in ipairs( radar.rayTraces ) do ray.endVec.y = ( ray.rayType == "same" and 0.6 or 0.4 ) * radar:GetMaxCheckDist() end
+	radar:ResetCapturedVehicles()
+	w.losCalls = 0
+	radar:CreateRayThreads( w.own, w.list )
+	return radar:GetCapturedVehicles()
+end
+
+test( "radar scan returns the same hits as the original trace", function()
+	local total = 0
+	for seed = 1, 300 do
+		local w = scanWorld( seed, 120, { pitch = seed % 25 == 0 and 40.0 or nil } )
+		local radar = scanEnv( w ).RADAR
+		local got = runScan( radar, w )
+		local want = referenceScan( radar, w )
+		eq( #got, #want, "hit count seed " .. seed )
+		for i = 1, #want do
+			local a, b = got[i], want[i]
+			eq( a.veh, b.veh, "veh seed " .. seed .. " row " .. i )
+			eq( a.relPos, b.relPos, "relPos seed " .. seed )
+			eq( a.rayType, b.rayType, "rayType seed " .. seed )
+			eq( a.speed, b.speed, "speed seed " .. seed )
+			eq( a.size, b.size, "size seed " .. seed )
+			assert( math.abs( a.dist - b.dist ) < 1e-9, "dist seed " .. seed )
+		end
+		total = total + #want
+	end
+	assert( total > 300, "too few hits to compare: " .. total )
+end )
+
+test( "radar scan checks line of sight at most once per vehicle and only for hits", function()
+	for seed = 1, 50 do
+		local w = scanWorld( seed, 60 )
+		local radar = scanEnv( w ).RADAR
+		runScan( radar, w )
+		assert( w.losCalls <= #w.list, "seed " .. seed .. ": " .. w.losCalls .. " LOS calls for " .. #w.list .. " vehicles" )
+	end
+	local w = scanWorld( 7, 40, { farLateral = true } )
+	local radar = scanEnv( w ).RADAR
+	eq( #runScan( radar, w ), 0, "nothing in a beam" )
+	eq( w.losCalls, 0, "no LOS calls without a beam hit" )
+end )
+
 -- CASES
 
 print( string.format( "%d passed, %d failed", passed, failed ) )

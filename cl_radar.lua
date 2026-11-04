@@ -1042,9 +1042,9 @@ end
 
 -- This function is used to check if the target vehicle is in the same general traffic flow as the player's vehicle
 -- is sitting. If the angle is too great, then the radar would have an incorrect return for the speed.
-function RADAR:IsVehicleInTraffic( tgtVeh, relPos )
+function RADAR:IsVehicleInTraffic( tgtVeh, relPos, plyHdg )
 	local tgtHdg = GetEntityHeading( tgtVeh )
-	local plyHdg = GetEntityHeading( PLY.veh )
+	plyHdg = plyHdg or GetEntityHeading( PLY.veh )
 
 	-- Work out the heading difference, but also take into account extreme opposites (e.g. 5deg and 350deg)
 	local hdgDiff = math.abs( ( plyHdg - tgtHdg + 180 ) % 360 - 180 )
@@ -1058,109 +1058,102 @@ function RADAR:IsVehicleInTraffic( tgtVeh, relPos )
 	return true
 end
 
--- This function is the main custom ray trace function, it performs most of the major tasks for checking a vehicle
--- is valid and should be tested. It also makes use of the LOS native to make sure that we can only trace a vehicle
--- if actually nas a direct line of sight with the player's vehicle, this way we don't pick up vehicles behind walls
--- for example. It then creates a dynamic sphere for the vehicle based on the actual model dimensions of it, adds a
--- small bit of realism, as real radars usually return the strongest target speed.
-function RADAR:ShootCustomRay( plyVeh, veh, s, e )
-	-- Get the world coordinates of the target vehicle
-	local pos = GetEntityCoords( veh )
+function RADAR:BuildScanCandidates( ownVeh, vehicles )
+	local cands, n = {}, 0
+	local limit = self:GetMaxCheckDist() + 25.0
+	local ownPos = GetEntityCoords( ownVeh )
 
-	-- Calculate the distance between the target vehicle and the start point of the ray trace, note how we don't
-	-- use GetDistanceBetweenCoords or Vdist, the method below still returns the same result with less cpu time
-	local dist = #( pos - s )
+	for i = 1, #vehicles do
+		local veh = vehicles[i]
 
-	-- We only perform a trace on the target vehicle if it exists, isn't the player's vehicle, and the distance is
-	-- less than the max distance defined by the system
-	if ( DoesEntityExist( veh ) and veh ~= plyVeh and dist < self:GetMaxCheckDist() ) then
-		-- Get the speed of the target vehicle
-		local entSpeed = GetEntitySpeed( veh )
+		if ( veh ~= ownVeh and DoesEntityExist( veh ) ) then
+			local pos = GetEntityCoords( veh )
 
-		-- Check that the target vehicle is within the line of sight of the player's vehicle
-		local visible = HasEntityClearLosToEntity( plyVeh, veh, 15 ) -- 13 seems okay, 15 too (doesn't grab ents through ents)
+			if ( #( pos - ownPos ) < limit ) then
+				local speed = GetEntitySpeed( veh )
 
-		-- Get the pitch of the player's vehicle
-		local pitch = GetEntityPitch( plyVeh )
-
-		-- Now we check that the target vehicle is moving and is visible
-		if ( entSpeed > 0.1 and ( pitch > -35 and pitch < 35 ) and visible ) then
-			-- Get the dynamic radius as well as the size of the target vehicle
-			local radius, size = self:GetDynamicRadius( veh )
-
-			-- Check that the trace line intersects with the target vehicle's sphere
-			local hit, relPos = self:GetLineHitsSphereAndDir( pos, radius, s, e )
-
-			-- Return all of the information if the vehicle was hit and is in the flow of traffic
-			if ( hit and self:IsVehicleInTraffic( veh, relPos ) ) then
-				return true, relPos, dist, entSpeed, size
+				if ( speed > 0.1 ) then
+					local radius, size = self:GetDynamicRadius( veh )
+					n = n + 1
+					cands[n] = { veh = veh, x = pos.x, y = pos.y, z = pos.z, speed = speed, radius = radius, size = size, visible = nil }
+				end
 			end
 		end
 	end
 
-	-- Return a whole lot of nothing
-	return false, nil, nil, nil, nil
+	return cands
 end
 
 -- This function is used to gather all of the data on vehicles that have been hit by the given trace line, when
 -- a vehicle is hit, all of the information about that vehicle is put into a keyless table which is then inserted
 -- into a main table. When the loop has finished, the function then returns the table with all of the data.
-function RADAR:GetVehsHitByRay( ownVeh, vehs, s, e )
-	-- Create the table that will be used to store all of the results
-	local caughtVehs = {}
+function RADAR:GetVehsHitByRay( ownVeh, cands, s, e, plyHdg )
+	local sx, sy, sz = s.x, s.y, s.z
+	local dx, dy = e.x - sx, e.y - sy
+	local rayDist = math.sqrt( dx * dx + dy * dy )
 
-	-- Set the variable to say if there has been data collected
-	local hasData = false
+	if ( rayDist == 0.0 ) then return nil end
 
-	-- Iterate through all of the vehicles
-	for _, veh in pairs( vehs ) do
-		-- Shoot a custom ray trace to see if the vehicle gets hit
-		local hit, relativePos, distance, speed, size = self:ShootCustomRay( ownVeh, veh, s, e )
+	local nx, ny = dx / rayDist, dy / rayDist
+	local maxDist = self:GetMaxCheckDist()
+	local maxDistSqr = maxDist * maxDist
+	local caught, count = nil, 0
 
-		-- If the vehicle is hit, then we create a table containing all of the information
-		if ( hit ) then
-			-- Create the table to store the data
-			local vehData = {}
-			vehData.veh = veh
-			vehData.relPos = relativePos
-			vehData.dist = distance
-			vehData.speed = speed
-			vehData.size = size
+	for i = 1, #cands do
+		local c = cands[i]
+		local rx, ry = c.x - sx, c.y - sy
+		local flatSqr = rx * rx + ry * ry
+		local rz = c.z - sz
 
-			-- Insert the table into the caught vehicles table
-			table.insert( caughtVehs, vehData )
+		if ( flatSqr + rz * rz < maxDistSqr ) then
+			local t = rx * nx + ry * ny
+			local radius = c.radius
 
-			-- Change the has data variable to true, this way the table will be returned
-			hasData = true
+			if ( flatSqr - t * t < radius * radius and not ( math.sqrt( flatSqr ) - radius * 2 > rayDist ) ) then
+				local relPos = self:GetIntersectedVehIsFrontOrRear( t )
+
+				if ( self:IsVehicleInTraffic( c.veh, relPos, plyHdg ) ) then
+					if ( c.visible == nil ) then
+						c.visible = HasEntityClearLosToEntity( ownVeh, c.veh, 15 )
+					end
+
+					if ( c.visible ) then
+						if ( caught == nil ) then caught = {} end
+						count = count + 1
+						caught[count] = { veh = c.veh, relPos = relPos, dist = math.sqrt( flatSqr + rz * rz ), speed = c.speed, size = c.size }
+					end
+				end
+			end
 		end
 	end
 
-	-- If the caughtVehs table actually has data, then return it
-	if ( hasData ) then return caughtVehs end
+	return caught
 end
 
 -- This function is used to gather all of the vehicles hit by a given line trace, and then insert it into the
 -- internal captured vehicles table.
-function RADAR:CreateRayThread( vehs, from, startX, endX, endY, rayType )
+function RADAR:CreateRayThread( cands, from, startX, endX, endY, rayType, plyHdg )
 	-- Get the start and end points for the ray trace based on the given start and end coordinates
 	local startPoint = GetOffsetFromEntityInWorldCoords( from, startX, 0.0, 0.0 )
 	local endPoint = GetOffsetFromEntityInWorldCoords( from, endX, endY, 0.0 )
 
-	-- Get all of the vehicles hit by the ray
-	local hitVehs = self:GetVehsHitByRay( from, vehs, startPoint, endPoint )
-
 	-- Insert the captured vehicle data and pass the ray type too
-	self:InsertCapturedVehicleData( hitVehs, rayType )
-
-	-- Increase the ray trace state
-	self:IncreaseRayTraceState()
+	self:InsertCapturedVehicleData( self:GetVehsHitByRay( from, cands, startPoint, endPoint, plyHdg ), rayType )
 end
 
 -- This function iterates through each of the traces defined in RADAR.rayTraces and creates a 'thread' for
 -- them, passing along all of the vehicle pool data and the player's vehicle
 function RADAR:CreateRayThreads( ownVeh, vehicles )
-	for _, v in pairs( self.rayTraces ) do
-		self:CreateRayThread( vehicles, ownVeh, v.startVec.x, v.endVec.x, v.endVec.y, v.rayType )
+	local pitch = GetEntityPitch( ownVeh )
+	if ( pitch <= -35.0 or pitch >= 35.0 ) then return end
+
+	local cands = self:BuildScanCandidates( ownVeh, vehicles )
+	if ( #cands == 0 ) then return end
+
+	local plyHdg = GetEntityHeading( ownVeh )
+
+	for _, v in ipairs( self.rayTraces ) do
+		self:CreateRayThread( cands, ownVeh, v.startVec.x, v.endVec.x, v.endVec.y, v.rayType, plyHdg )
 	end
 end
 
@@ -1933,45 +1926,33 @@ function RADAR:RunThreads()
 	-- For the system to even run, the player needs to be sat in the driver's seat of a class 18 vehicle, the
 	-- radar has to be visible and the power must be on, and either one of the antennas must be enabled.
 	if ( PLY:CanViewRadar() and self:CanPerformMainTask() and self:IsEitherAntennaOn() ) then
-		-- Before we create any of the custom ray trace threads, we need to make sure that the ray trace state
-		-- is at zero, if it is not at zero, then it means the system is still currently tracing
 		if ( self:IsDopplerAllowed() and self:GetSettingValue( "dopAudio" ) ~= 0.0 and self.vars.dopplerState == false ) then
 			self:SetDopplerState( true )
 		end
 
-		if ( self:GetRayTraceState() == 0 ) then
-			-- Grab a copy of the vehicle pool
-			local vehs = self:GetVehiclePool()
+		-- Grab a copy of the vehicle pool
+		local vehs = self:GetVehiclePool()
 
-			-- Reset the main captured vehicles table
-			self:ResetCapturedVehicles()
+		-- Reset the main captured vehicles table
+		self:ResetCapturedVehicles()
 
-			-- Here we run the function that creates all of the main ray threads
-			self:CreateRayThreads( PLY.veh, vehs )
+		-- Here we run the function that creates all of the main ray threads
+		self:CreateRayThreads( PLY.veh, vehs )
 
-			-- Make the thread this function runs in wait the dynamic time defined by the system
-			Citizen.Wait( self:GetThreadWaitTime() )
-
-		-- If the current ray trace state is the same as the total number of rays, then we reset the ray trace
-		-- state back to 0 so the thread system can run again
-		elseif ( self:GetRayTraceState() == self:GetNumOfRays() ) then
-			-- Reset the ray trace state to 0
-			self:ResetRayTraceState()
-		end
+		-- Make the thread this function runs in wait the dynamic time defined by the system
+		return self:GetThreadWaitTime()
 	elseif ( self.vars.dopplerState == true and self:IsDopplerAllowed() ) then
 		self:SetDopplerState( false )
 	end
+
+	return 100
 end
 
--- Create the main thread that will run the threads function, the function itself is run every frame as the
--- dynamic wait time is ran inside the function
+-- Create the main thread that will run the threads function, the function returns how long to wait before
+-- the next scan
 Citizen.CreateThread( function()
 	while ( true ) do
-		-- Run the function
-		RADAR:RunThreads()
-
-		-- Make the thread wait 0 ms
-		Citizen.Wait( 0 )
+		Citizen.Wait( RADAR:RunThreads() )
 	end
 end )
 
