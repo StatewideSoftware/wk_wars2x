@@ -1,0 +1,19 @@
+cl_radar.lua
+  s_470682692282f2::t_21b4c175b33c0e 1961
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "9f5be780560fc9457aed815d3ddc3b1205ca3b5f",
+  "prompts": {},
+  "sessions": {
+    "s_470682692282f2": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "188f8d5a-b7e7-4855-9a50-0b32608500be",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Statewide Software <contact@statewide.gg>"
+    }
+  }
+}
