@@ -1,0 +1,19 @@
+README.md
+  s_cf8406de048c47::t_6a0d00e3dfafb6 47-48,108-115,127-134
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "243a57f85abfadb9277ac8c14d14a0cb2248617d",
+  "prompts": {},
+  "sessions": {
+    "s_cf8406de048c47": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "5ea07101-e1ee-4ff9-a46f-b29c1d8d5e74",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Statewide Software <contact@statewide.gg>"
+    }
+  }
+}
