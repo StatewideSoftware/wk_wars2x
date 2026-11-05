@@ -44,6 +44,8 @@ Everything lives in `config.lua`. The settings added by this fork:
 | `keyDefaults.front_state`, `rear_state` | unbound | Antenna transmit/hold keys. |
 | `keyDefaults.plate_front_send`, `plate_rear_send` | unbound | Send plate keys. |
 
+A `config.lua` from an earlier version keeps its old behavior: when `enable_doppler`, `realisticPlateScanning` or `plateLineOfSight` is missing it counts as `false`, and speed calibration stays off unless `speedCalibration.enabled` is `true`.
+
 Saved operator menu settings from earlier versions load as they are; settings they lack take the defaults.
 
 ## Events and exports
@@ -103,8 +105,14 @@ A jam belongs to a driver and the vehicle they are driving. Each player can hold
 - `IsPlateJammed( plate )` compares against each jammed vehicle's current plate, read on the server, so changing plates after jamming is reflected.
 - Clients receive `wk:jamUpdate( netId, state )` for each change and `wk:jamList( netIds )` after they ask with `wk:requestJamList`.
 
-## Upstream compatibility
-Scripts written for upstream Wraith ARS 2X 1.3.1 keep working: every upstream event and export keeps its name and argument order, and new arguments are appended. A script can tell this build apart by the `-statewide.` suffix in the resource's `version` metadata.
+## Compatibility
+| Consumer | What it uses | Works with this build |
+| --- | --- | --- |
+| Scripts written for upstream Wraith ARS 2X 1.3.1 | The first three arguments of the plate events, `TogglePlateLock`, `wk:togglePlateLock` | Yes, unchanged. Every upstream event and export keeps its name and argument order; new arguments are appended. |
+| Scripts that read a fourth `{ class, veh }` argument on the plate events | `info.class`, `info.veh` | Yes. Both keys are still in `info`, next to the new ones. |
+| The `statewide` resource | Native path: `info.netId`, `SetPlateLock`, `wk:showAlert`, the `*Verified` events | Yes. It turns on the native path when the resource's `version` metadata has the `-statewide.` suffix, and falls back to the upstream events on any other build. |
+
+A script can tell this build apart by the `-statewide.` suffix in the resource's `version` metadata, for example `GetResourceMetadata( "wk_wars2x", "version", 0 )`.
 
 ## Upstream issues addressed
 | Issue | Change |
@@ -115,6 +123,14 @@ Scripts written for upstream Wraith ARS 2X 1.3.1 keep working: every upstream ev
 | #52 | Send plate key binds, double-click and `wk:sendPlateVerified`. |
 | #60 | Missing settings fall back to defaults. |
 | #39 | Server-checked radar jamming. |
+
+Fixes that have no upstream issue:
+
+| Area | Change |
+| --- | --- |
+| Radar sync | The server relays sync events only between players in the same vehicle and checks every argument's type. Upstream relays to any player id the client names. |
+| Plate reader | Plates are written to the radar as text, so a plate cannot inject HTML into another player's radar. |
+| Plate reader | The plate reader menu holds more than one BOLO plate. |
 
 ## License
 MIT, see `LICENSE`. The Heebo and Segment7 fonts are under the SIL Open Font License; their license files are in `nui/fonts`.
