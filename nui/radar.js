@@ -97,7 +97,7 @@ const elements =
 
 	openHelp: $( "#helpBtn" ), 
 	helpWindow: $( "#helpWindow" ), 
-	helpWeb: $( "#helpWeb" ), 
+	helpPages: $( "#helpPages" ), 
 	closeHelp: $( "#closeHelp" ), 
 
 	radarScaling: {
@@ -901,10 +901,17 @@ function checkPlateInput( event )
 // Sets the src of the in-game help element, when true it loads the manual, when false it blanks the element
 function loadHelp( state )
 {
+	elements.helpPages.children( "img" ).each( function() {
+		if ( state ) {
+			$( this ).attr( "src", $( this ).attr( "data-src" ) );
+		} else {
+			$( this ).removeAttr( "src" );
+		}
+	} );
+
 	if ( state ) {
-		elements.helpWeb.attr( "src", "manual.pdf" ); 
-	} else {
-		elements.helpWeb.attr( "src", "about:blank" ); 
+		elements.helpPages.scrollTop( 0 );
+		elements.helpPages.trigger( "focus" );
 	}
 }
 

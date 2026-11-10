@@ -771,10 +771,35 @@ test( "font licenses ship with the fonts", function()
 	has( ".github/workflows/release.yml", "test -f dist/wk_wars2x/nui/fonts/OFL-Segment7.txt" )
 end )
 
-test( "the operator manual is bundled", function()
-	has( "nui/radar.js", 'elements.helpWeb.attr( "src", "manual.pdf" );' )
-	has( "fxmanifest.lua", '"nui/manual.pdf",' )
-	assert( io.open( root .. "nui/manual.pdf", "rb" ), "manual.pdf missing" )
+local function globToPattern( glob )
+	return "^" .. glob:gsub( "[%-%.%+%[%]%(%)%$%^%%%?]", "%%%0" ):gsub( "%*", "[^/]*" ) .. "$"
+end
+
+test( "the help window shows bundled manual page images", function()
+	local html = read( "nui/radar.html" )
+	local manifestFiles = {}
+	for entry in read( "fxmanifest.lua" ):match( "\nfiles%s*(%b{})" ):gmatch( '"([^"]+)"' ) do
+		manifestFiles[#manifestFiles + 1] = globToPattern( entry )
+	end
+	local pages = {}
+	for src in html:gmatch( 'data%-src="([^"]+)"' ) do pages[#pages + 1] = src end
+	eq( #pages, 11, "manual pages" )
+	for i = 1, #pages do
+		eq( pages[i], string.format( "manual/page-%02d.webp", i ), "page order" )
+		local f = io.open( root .. "nui/" .. pages[i], "rb" )
+		assert( f, pages[i] .. " is missing" )
+		assert( f:read( 12 ):sub( 9, 12 ) == "WEBP", pages[i] .. " is not WebP" )
+		f:close()
+		local listed = false
+		for j = 1, #manifestFiles do
+			if ( ( "nui/" .. pages[i] ):match( manifestFiles[j] ) ) then listed = true end
+		end
+		assert( listed, pages[i] .. " is not in the manifest files" )
+	end
+	assert( not html:find( "<iframe", 1, true ), "help still uses an iframe" )
+	assert( not read( "fxmanifest.lua" ):find( "manual.pdf", 1, true ), "manifest still ships the PDF" )
+	assert( not read( "nui/radar.js" ):find( "manual.pdf", 1, true ), "radar.js still loads the PDF" )
+	assert( not io.open( root .. "nui/manual.pdf", "rb" ), "manual.pdf is still in the repository" )
 	assert( not read( "nui/radar.js" ):find( "wolfknight98.github.io", 1, true ) )
 end )
 
