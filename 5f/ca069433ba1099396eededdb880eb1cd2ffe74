@@ -1,0 +1,33 @@
+README.md
+  s_6a99f84a9513ab::t_63d28f44526381 56,62
+sh_rules.lua
+  s_20288f10d9f8a0::t_2198e81a40baf8 237-267
+sv_events.lua
+  s_20288f10d9f8a0::t_bcfd1309f00362 12-41,47-49
+tests/run.lua
+  s_20288f10d9f8a0::t_f57af8f50f831c 414-419,448-520
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "5fca069433ba1099396eededdb880eb1cd2ffe74",
+  "prompts": {},
+  "sessions": {
+    "s_20288f10d9f8a0": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b9f4f31f-fdaf-4127-8bf2-508b864eb1b3",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Statewide Software <contact@statewide.gg>"
+    },
+    "s_6a99f84a9513ab": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e8e29f44-bcd6-44cc-86f6-09a02b877062",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Statewide Software <contact@statewide.gg>"
+    }
+  }
+}
