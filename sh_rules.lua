@@ -234,6 +234,37 @@ function RULES.ValidSendPlate( plate, cam )
 	return key
 end
 
+local READER_RANGE = 80.0
+local READER_BACK_SLACK = 5.0
+local READER_HALF_WIDTH = 25.0
+
+local COORD_TYPES = { table = true, vector3 = true }
+
+local function coordsOf( v )
+	if ( not COORD_TYPES[type( v )] ) then return nil end
+	local x, y, z = v.x, v.y, v.z
+	if ( type( x ) ~= "number" or type( y ) ~= "number" ) then return nil end
+	return x, y, ( type( z ) == "number" and z or 0.0 )
+end
+
+function RULES.InReaderZone( cam, origin, heading, target )
+	if ( not RULES.IsAntenna( cam ) or type( heading ) ~= "number" ) then return false end
+
+	local ox, oy, oz = coordsOf( origin )
+	local tx, ty, tz = coordsOf( target )
+	if ( ox == nil or tx == nil ) then return false end
+
+	local dx, dy, dz = tx - ox, ty - oy, tz - oz
+	if ( dx * dx + dy * dy + dz * dz > READER_RANGE * READER_RANGE ) then return false end
+
+	local h = math.rad( heading )
+	local fx, fy = -math.sin( h ), math.cos( h )
+	local along = ( dx * fx + dy * fy ) * ( cam == "front" and 1 or -1 )
+	local lateral = dx * fy - dy * fx
+
+	return along >= -READER_BACK_SLACK and math.abs( lateral ) <= READER_HALF_WIDTH
+end
+
 function RULES.ValidSpeedLock( ant, speed, dir, plate, info )
 	if ( not RULES.IsAntenna( ant ) ) then return nil end
 	if ( type( speed ) ~= "number" or speed ~= speed or speed < 0 or speed > 999 or speed ~= math.floor( speed ) ) then return nil end

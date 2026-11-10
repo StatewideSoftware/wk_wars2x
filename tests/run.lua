@@ -411,7 +411,12 @@ test( "verified plate and speed lock events", function()
 		GetGameTimer = function() return now end,
 		GetPlayerPed = function( id ) return inCar[tonumber( id )] ~= nil and 10 + tonumber( id ) or 0 end,
 		GetVehiclePedIsIn = function( ped ) return inCar[ped - 10] and 99 or 0 end,
-		DoesEntityExist = function( e ) return e == 99 end
+		GetPedInVehicleSeat = function( veh, seat ) return seat == -1 and 11 or 0 end,
+		DoesEntityExist = function( e ) return e == 99 or e == 98 end,
+		GetAllVehicles = function() return { 99, 98 } end,
+		GetVehicleNumberPlateText = function( v ) return v == 98 and "12ABC345" or "OWNCAR1" end,
+		GetEntityCoords = function( v ) return v == 98 and { x = 0.0, y = 20.0, z = 0.0 } or { x = 0.0, y = 0.0, z = 0.0 } end,
+		GetEntityHeading = function() return 0.0 end
 	} )
 	local function call( name, src, ... )
 		env.source = src
@@ -438,6 +443,79 @@ test( "verified plate and speed lock events", function()
 	eq( #fired, 2, "out of range or bad types" )
 	env.source = 1
 	handlers["playerDropped"]()
+end )
+
+local VECTOR3 = {}
+
+local function plateSendWorld( vehicles, seats )
+	local fired, handlers = {}, {}
+	local byId = {}
+	for i = 1, #vehicles do byId[vehicles[i].id] = vehicles[i] end
+	local env = loadInStub( { "sh_rules.lua", "sv_events.lua" }, {
+		RegisterNetEvent = function( name, fn ) handlers[name] = fn end,
+		AddEventHandler = function( name, fn ) handlers[name] = fn end,
+		TriggerEvent = function( name, ... ) fired[#fired + 1] = { name, ... } end,
+		GetGameTimer = function() return handlers._now or 0 end,
+		GetPlayerPed = function( id ) return tonumber( id ) == 1 and 11 or 0 end,
+		GetVehiclePedIsIn = function( ped ) return ped == 11 and 1 or 0 end,
+		GetPedInVehicleSeat = function( veh, seat ) return ( seats or { [-1] = 11 } )[seat] or 0 end,
+		DoesEntityExist = function( e ) return byId[e] ~= nil end,
+		GetAllVehicles = function()
+			local list = {}
+			for i = 1, #vehicles do list[#list + 1] = vehicles[i].id end
+			return list
+		end,
+		GetVehicleNumberPlateText = function( v ) return byId[v] and byId[v].plate end,
+		GetEntityCoords = function( v ) local o = byId[v] return setmetatable( { x = o.x, y = o.y, z = o.z or 0.0 }, VECTOR3 ) end,
+		GetEntityHeading = function( v ) return byId[v].heading or 0.0 end,
+		type = function( v ) if ( getmetatable( v ) == VECTOR3 ) then return "vector3" end return type( v ) end
+	} )
+	return function( plate, cam )
+		handlers._now = ( handlers._now or 0 ) + 5000
+		env.source = 1
+		local before = #fired
+		handlers["wk:sendPlate"]( plate, cam )
+		return #fired > before and fired[#fired][1] == "wk:sendPlateVerified"
+	end
+end
+
+test( "a sent plate must belong to a vehicle in the reader's zone", function()
+	local send = plateSendWorld( {
+		{ id = 1, plate = "PATROL1", x = 0.0, y = 0.0 },
+		{ id = 2, plate = " real 12 ", x = 1.5, y = 25.0 },
+		{ id = 3, plate = "BEHIND1", x = -1.0, y = -30.0 },
+		{ id = 4, plate = "FARAWAY1", x = 0.0, y = 400.0 },
+		{ id = 5, plate = "SIDE1", x = 60.0, y = 10.0 },
+		{ id = 6, plate = "ABOVE1", x = 0.0, y = 20.0, z = 200.0 }
+	} )
+	eq( send( "FORGED1", "front" ), false, "forged plate" )
+	eq( send( "REAL 12", "front" ), true, "real plate ahead" )
+	eq( send( "REAL 12", "rear" ), false, "real plate on the wrong camera" )
+	eq( send( "BEHIND1", "rear" ), true, "real plate behind" )
+	eq( send( "FARAWAY1", "front" ), false, "far plate" )
+	eq( send( "SIDE1", "front" ), false, "plate beside the reader's zone" )
+	eq( send( "ABOVE1", "front" ), false, "plate out of range vertically" )
+	eq( send( "PATROL1", "front" ), false, "the sender's own plate" )
+end )
+
+test( "the reader's zone follows the sender's heading", function()
+	local send = plateSendWorld( {
+		{ id = 1, plate = "PATROL1", x = 0.0, y = 0.0, heading = 90.0 },
+		{ id = 2, plate = "WEST1", x = -30.0, y = 0.0 },
+		{ id = 3, plate = "NORTH1", x = 0.0, y = 30.0 }
+	} )
+	eq( send( "WEST1", "front" ), true, "ahead when facing west" )
+	eq( send( "NORTH1", "front" ), false, "beside when facing west" )
+end )
+
+test( "only the driver or front passenger can send a plate", function()
+	local world = {
+		{ id = 1, plate = "PATROL1", x = 0.0, y = 0.0 },
+		{ id = 2, plate = "REAL12", x = 0.0, y = 20.0 }
+	}
+	eq( plateSendWorld( world, { [-1] = 11 } )( "REAL12", "front" ), true, "driver" )
+	eq( plateSendWorld( world, { [-1] = 50, [0] = 11 } )( "REAL12", "front" ), true, "front passenger" )
+	eq( plateSendWorld( world, { [-1] = 50, [0] = 51, [1] = 11 } )( "REAL12", "front" ), false, "rear passenger" )
 end )
 
 test( "jam registry: one jam per player and a cap", function()
