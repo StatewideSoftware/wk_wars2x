@@ -1,0 +1,19 @@
+tests/run.lua
+  s_ac1fe8ce0e9844::t_08f121831d9010 743
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "75917c8174059fbaf1d653e04023d1edbfcaf44b",
+  "prompts": {},
+  "sessions": {
+    "s_ac1fe8ce0e9844": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6035eb7b-20ee-408a-bea7-b684f0e0da80",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Statewide Software <contact@statewide.gg>"
+    }
+  }
+}
