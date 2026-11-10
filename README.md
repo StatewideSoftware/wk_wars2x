@@ -60,7 +60,7 @@ Register verified events with `AddEventHandler` only, never `RegisterNetEvent`, 
 | Server event | Arguments | Fired when |
 | --- | --- | --- |
 | `wk:sendPlateVerified` | `source, plate, cam` | The operator sends a plate. `plate` is trimmed and upper case, `cam` is `"front"` or `"rear"`. At most once per second per player; a refused plate still uses the second. |
-| `wk:onSpeedLockedVerified` | `source, ant, speed, dir, plate, info` | The operator locks a speed. `speed` is a whole number from 0 to 999 in the operator's unit, `dir` is `0` unknown, `1` same direction, `2` opposite, `plate` is the matching camera's locked plate or `nil`, `info.unit` is `"mph"` or `"kmh"`. |
+| `wk:onSpeedLockedVerified` | `source, ant, speed, dir, plate, info` | The operator locks a speed. `speed` is a whole number from 0 to 999 in the operator's unit, `dir` is `0` unknown, `1` same direction, `2` opposite, `plate` is the matching camera's locked plate, or `nil` when there is none or it is not on another vehicle in that camera's zone (the same check as `wk:sendPlateVerified`), `info.unit` is `"mph"` or `"kmh"`. |
 
 ```lua
 AddEventHandler( "wk:sendPlateVerified", function( source, plate, cam )

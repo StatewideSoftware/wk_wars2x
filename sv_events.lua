@@ -1,20 +1,19 @@
 local plateThrottle = RULES.NewThrottle( 1000 )
 local speedThrottle = RULES.NewThrottle( 500 )
 
-local function inVehicle( src )
-	local ped = GetPlayerPed( tostring( src ) )
-	if ( ped == 0 ) then return false end
-
-	local veh = GetVehiclePedIsIn( ped, false )
-	return veh ~= 0 and DoesEntityExist( veh )
-end
-
-local function readerVehicle( src )
+local function senderVehicle( src )
 	local ped = GetPlayerPed( tostring( src ) )
 	if ( ped == 0 ) then return nil end
 
 	local veh = GetVehiclePedIsIn( ped, false )
 	if ( veh == 0 or not DoesEntityExist( veh ) ) then return nil end
+
+	return veh, ped
+end
+
+local function readerVehicle( src )
+	local veh, ped = senderVehicle( src )
+	if ( veh == nil ) then return nil end
 	if ( GetPedInVehicleSeat( veh, -1 ) ~= ped and GetPedInVehicleSeat( veh, 0 ) ~= ped ) then return nil end
 
 	return veh
@@ -56,9 +55,14 @@ RegisterNetEvent( "wk:onSpeedLocked", function( ant, speed, dir, plate, info )
 	local lock = RULES.ValidSpeedLock( ant, speed, dir, plate, info )
 	if ( lock == nil ) then return end
 	if ( not speedThrottle.Allow( src, GetGameTimer() ) ) then return end
-	if ( not inVehicle( src ) ) then return end
 
-	TriggerEvent( "wk:onSpeedLockedVerified", src, lock.ant, lock.speed, lock.dir, lock.plate, { unit = lock.unit } )
+	local veh = senderVehicle( src )
+	if ( veh == nil ) then return end
+
+	local plate = lock.plate
+	if ( plate ~= nil and not plateInReaderZone( plate, lock.ant, veh ) ) then plate = nil end
+
+	TriggerEvent( "wk:onSpeedLockedVerified", src, lock.ant, lock.speed, lock.dir, plate, { unit = lock.unit } )
 end )
 
 AddEventHandler( "playerDropped", function()

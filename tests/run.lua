@@ -471,13 +471,22 @@ local function plateSendWorld( vehicles, seats )
 		GetEntityHeading = function( v ) return byId[v].heading or 0.0 end,
 		type = function( v ) if ( getmetatable( v ) == VECTOR3 ) then return "vector3" end return type( v ) end
 	} )
-	return function( plate, cam )
+	local function send( plate, cam )
 		handlers._now = ( handlers._now or 0 ) + 5000
 		env.source = 1
 		local before = #fired
 		handlers["wk:sendPlate"]( plate, cam )
 		return #fired > before and fired[#fired][1] == "wk:sendPlateVerified"
 	end
+	local function speedLock( plate, ant )
+		handlers._now = ( handlers._now or 0 ) + 5000
+		env.source = 1
+		local before = #fired
+		handlers["wk:onSpeedLocked"]( ant, 61, 2, plate, { unit = "mph" } )
+		if ( #fired == before or fired[#fired][1] ~= "wk:onSpeedLockedVerified" ) then return false, nil end
+		return true, fired[#fired][6]
+	end
+	return send, speedLock
 end
 
 test( "a sent plate must belong to a vehicle in the reader's zone", function()
@@ -497,6 +506,26 @@ test( "a sent plate must belong to a vehicle in the reader's zone", function()
 	eq( send( "SIDE1", "front" ), false, "plate beside the reader's zone" )
 	eq( send( "ABOVE1", "front" ), false, "plate out of range vertically" )
 	eq( send( "PATROL1", "front" ), false, "the sender's own plate" )
+end )
+
+test( "a speed lock keeps its plate only when the plate is in the antenna's zone", function()
+	local _, speedLock = plateSendWorld( {
+		{ id = 1, plate = "PATROL1", x = 0.0, y = 0.0 },
+		{ id = 2, plate = "REAL12", x = 0.0, y = 25.0 },
+		{ id = 3, plate = "FARAWAY1", x = 0.0, y = 400.0 }
+	} )
+	local ok, plate = speedLock( "real12", "front" )
+	eq( ok, true, "real plate ahead verified" ); eq( plate, "REAL12", "real plate kept" )
+	ok, plate = speedLock( "FORGED1", "front" )
+	eq( ok, true, "speed still verified" ); eq( plate, nil, "forged plate dropped" )
+	ok, plate = speedLock( "FARAWAY1", "front" )
+	eq( ok, true, "speed still verified" ); eq( plate, nil, "far plate dropped" )
+	ok, plate = speedLock( "REAL12", "rear" )
+	eq( ok, true, "speed still verified" ); eq( plate, nil, "plate on the other antenna dropped" )
+	ok, plate = speedLock( "PATROL1", "front" )
+	eq( plate, nil, "own plate dropped" )
+	ok, plate = speedLock( nil, "front" )
+	eq( ok, true, "no plate" ); eq( plate, nil )
 end )
 
 test( "the reader's zone follows the sender's heading", function()
