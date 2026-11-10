@@ -1,0 +1,23 @@
+tests/run.lua
+  s_20288f10d9f8a0::t_85f016788a7e43 302,318-364
+  s_20288f10d9f8a0::t_b9b0c00db55707 303-312,314,316-317
+  s_20288f10d9f8a0::t_352f9215cf9d88 313,315
+cl_radar.lua
+  s_20288f10d9f8a0::t_db814c4c8bf971 420-443
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "abe50ddb076a783b2aac5a99288a8b798cbc3b45",
+  "prompts": {},
+  "sessions": {
+    "s_20288f10d9f8a0": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b9f4f31f-fdaf-4127-8bf2-508b864eb1b3",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Statewide Software <contact@statewide.gg>"
+    }
+  }
+}
