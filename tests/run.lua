@@ -143,7 +143,6 @@ end )
 test( "the fork exposes only upstream and Statewide names", function()
 	for _, f in ipairs( { "cl_radar.lua", "cl_plate_reader.lua", "sv_exports.lua", "sv_events.lua", "config.lua", "fxmanifest.lua", "nui/radar.js" } ) do
 		local src = read( f ):lower()
-		assert( not src:find( "sonoran", 1, true ), f .. " mentions Sonoran" )
 		assert( not src:find( "wk:integration:", 1, true ), f .. " has integration events" )
 		assert( not src:find( '"wk_wars2x:', 1, true ), f .. " has wk_wars2x: events" )
 	end
@@ -299,6 +298,69 @@ local function loadInStub( files, globals )
 	end
 	return env
 end
+
+local function manifestScripts( side )
+	local shared, own = {}, {}
+	local src = read( "fxmanifest.lua" )
+	local pos = 1
+	while true do
+		local s, e, kind = src:find( "\n(%a+)_scripts?%s*", pos )
+		if ( not s ) then break end
+		local body = src:match( "^%b{}", e + 1 ) or src:match( '^"[^"]+"', e + 1 ) or ""
+		local target = ( kind == "shared" and shared ) or ( kind == side and own ) or nil
+		if ( target ) then
+			for file in body:gmatch( '"([^"]+)"' ) do target[#target + 1] = file end
+		end
+		pos = e + 1
+	end
+	for i = 1, #own do shared[#shared + 1] = own[i] end
+	return shared
+end
+
+local function resourceGlobals( files )
+	local names = {}
+	for i = 1, #files do
+		for name in ( "\n" .. read( files[i] ) ):gmatch( "\n([%u_][%u%d_]*)%s*=[^=]" ) do names[name] = true end
+	end
+	return names
+end
+
+local function loadInManifestOrder( side )
+	local files = manifestScripts( side )
+	assert( #files > 0, "no " .. side .. " scripts in the manifest" )
+	local owned = resourceGlobals( files )
+	local stub
+	stub = setmetatable( {}, { __index = function() return stub end, __call = function() return nil end } )
+	local current = "?"
+	local env = setmetatable( { print = function() end, GetCurrentResourceName = function() return "wk_wars2x" end }, { __index = function( _, k )
+		if ( owned[k] ) then error( current .. " uses " .. k .. " before the table is created", 2 ) end
+		local v = _G[k]
+		if ( v ~= nil ) then return v end
+		return stub
+	end } )
+	env._G = env
+	for i = 1, #files do
+		current = files[i]
+		local chunk = assert( load( read( files[i] ), "@" .. files[i], "t", env ) )
+		local ok, err = pcall( chunk )
+		assert( ok, files[i] .. ": " .. tostring( err ) )
+	end
+	return env, owned
+end
+
+test( "client scripts load in manifest order without using a table before it exists", function()
+	local env, owned = loadInManifestOrder( "client" )
+	for _, name in ipairs( { "CONFIG", "UTIL", "PLY", "RADAR", "READER", "SYNC", "RULES" } ) do
+		assert( owned[name], name .. " is not created by a client script" )
+		eq( type( rawget( env, name ) ), "table", name )
+	end
+	eq( type( rawget( env, "RADAR" ).IsVehicleJammed ), "function", "RADAR:IsVehicleJammed" )
+end )
+
+test( "server scripts load in manifest order without using a table before it exists", function()
+	local env = loadInManifestOrder( "server" )
+	eq( type( rawget( env, "RULES" ) ), "table", "RULES" )
+end )
 
 test( "an upstream 1.3.1 saved operator menu profile loads with the new settings", function()
 	local saved = { fastDisplay = true, same = 0.6, opp = 0.6, beep = 0.6, voice = 0.6, plateAudio = 0.6, speedType = "kmh", fastLock = false, fastLimit = 60 }

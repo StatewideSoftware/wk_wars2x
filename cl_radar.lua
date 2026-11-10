@@ -79,30 +79,6 @@ if ( type( CONFIG.keyDefaults.plate_rear_send ) ~= "string" ) then
 	CONFIG.keyDefaults.plate_rear_send = ""
 end
 
-local jammedNetIds = {}
-
-RegisterNetEvent( "wk:jamUpdate", function( netId, state )
-	if ( type( netId ) ~= "number" or type( state ) ~= "boolean" ) then return end
-	jammedNetIds[netId] = state or nil
-end )
-
-RegisterNetEvent( "wk:jamList", function( list )
-	jammedNetIds = {}
-	if ( type( list ) ~= "table" ) then return end
-	for i = 1, math.min( #list, 512 ) do
-		if ( type( list[i] ) == "number" ) then jammedNetIds[list[i]] = true end
-	end
-end )
-
-CreateThread( function()
-	TriggerServerEvent( "wk:requestJamList" )
-end )
-
-function RADAR:IsVehicleJammed( veh )
-	if ( next( jammedNetIds ) == nil or not NetworkGetEntityIsNetworked( veh ) ) then return false end
-	return jammedNetIds[NetworkGetNetworkIdFromEntity( veh )] == true
-end
-
 --[[----------------------------------------------------------------------------------
 	UI loading and key binds registering
 ----------------------------------------------------------------------------------]]--
@@ -440,6 +416,30 @@ RADAR.sorting = {
 	strongest = function( a, b ) return a.size > b.size end,
 	fastest = function( a, b ) return a.speed > b.speed end
 }
+
+local jammedNetIds = {}
+
+RegisterNetEvent( "wk:jamUpdate", function( netId, state )
+	if ( type( netId ) ~= "number" or type( state ) ~= "boolean" ) then return end
+	jammedNetIds[netId] = state or nil
+end )
+
+RegisterNetEvent( "wk:jamList", function( list )
+	jammedNetIds = {}
+	if ( type( list ) ~= "table" ) then return end
+	for i = 1, math.min( #list, 512 ) do
+		if ( type( list[i] ) == "number" ) then jammedNetIds[list[i]] = true end
+	end
+end )
+
+CreateThread( function()
+	TriggerServerEvent( "wk:requestJamList" )
+end )
+
+function RADAR:IsVehicleJammed( veh )
+	if ( next( jammedNetIds ) == nil or not NetworkGetEntityIsNetworked( veh ) ) then return false end
+	return jammedNetIds[NetworkGetNetworkIdFromEntity( veh )] == true
+end
 
 
 --[[----------------------------------------------------------------------------------
