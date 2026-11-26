@@ -873,6 +873,7 @@ elements.setBoloBtn.click( function() {
 		row.append( $( "<td>" ).addClass( "plate_text" ).text( plate ) );
 		row.append( $( "<td>" ).append( remove ) );
 		elements.boloPlates.append( row );
+		sendData( "setBoloPlate", boloPlates );
 	}
 
 	elements.boloText.val("");
@@ -884,6 +885,7 @@ function clearBoloPlate( event ) {
 	const plate = row.attr( "data-plate" );
 	row.remove();
 	boloPlates = boloPlates.filter( e => e !== plate );
+	sendData( "setBoloPlate", boloPlates );
 }
 
 // Checks what the user is typing into the plate box
