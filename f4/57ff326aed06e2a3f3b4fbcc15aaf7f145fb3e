@@ -1,0 +1,20 @@
+nui/radar.js
+  s_58d408d5bc3233::t_de63dc4a36a183 876
+  s_58d408d5bc3233::t_6b04cc5ee05f1f 888
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "f457ff326aed06e2a3f3b4fbcc15aaf7f145fb3e",
+  "prompts": {},
+  "sessions": {
+    "s_58d408d5bc3233": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "24667108-0bd6-4207-bfde-d02910623c73",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Statewide Software <contact@statewide.gg>"
+    }
+  }
+}
