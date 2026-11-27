@@ -53,7 +53,7 @@ Saved operator menu settings from earlier versions load as they are; settings th
 ### Use the verified events
 Any player can trigger a net event from their own client with any arguments. The raw events below exist for compatibility, but a consumer that acts on them can be fed forged data. Listen to the `*Verified` server events instead.
 
-"Verified" means the server checked that the arguments are well formed, the sender is within the rate limit, and the sender is in a vehicle. For `wk:sendPlateVerified` the sender must also be the driver or front passenger, and the plate must belong to another vehicle within 80 m on the side of the sending camera (up to 25 m to either side). It does not prove the player's job, department or duty status, or that the vehicle is an emergency vehicle; check that in your own resource.
+"Verified" means the server checked that the arguments are well formed, the sender is within the rate limit, and the sender is in a vehicle. For `wk:sendPlateVerified` the sender must also be the driver or front passenger, and the plate must belong to another vehicle within 80 m on the side of the sending camera (up to 25 m to either side). It does not prove the player's job, department or duty status, or that the vehicle is an emergency vehicle; check that in your own resource. On `wk:onSpeedLockedVerified`, `ant`, `speed` and `dir` are what the operator's client reports, not a reading the server took, and any occupant of the vehicle can send it: check the seat and treat the speed as the operator's claim before you issue a citation from it.
 
 Register verified events with `AddEventHandler` only, never `RegisterNetEvent`, so clients cannot trigger them.
 

@@ -92,7 +92,7 @@ end
 
 function SetPlayerJam( playerId, state )
 	local src = RULES.SyncTarget( playerId )
-	if ( src == nil or ( state == true ) == jamRegistry.Has( src ) ) then return jamRegistry.Has( src or 0 ) end
+	if ( src == nil or ( state and true or false ) == jamRegistry.Has( src ) ) then return jamRegistry.Has( src or 0 ) end
 
 	toggleJam( src )
 	return jamRegistry.Has( src )

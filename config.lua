@@ -117,8 +117,8 @@ CONFIG.menuDefaults =
 	-- Options: 0.0, 0.2, 0.4, 0.6, 0.8, 1.0
 	["plateAudio"] = 0.6,
 
-	-- The volume of the doppler audio
-	-- Options: 0.0, 0.02, 0.03, 0.04, 0.05, 0.6
+	-- The doppler audio volume restored when the doppler is unmuted
+	-- Options: 0.0, 0.02, 0.03, 0.04, 0.05, 0.06
 	["dopAud"] = 0.02,
 
 	-- Antenna to play doppler audio on.
