@@ -1,0 +1,27 @@
+.github/workflows/ci.yml
+  s_58d408d5bc3233::t_82256035115dfb 14
+config.lua
+  s_58d408d5bc3233::t_c189fae803facd 120-121
+sv_exports.lua
+  s_58d408d5bc3233::t_2938bd7047ae77 95
+README.md
+  s_58d408d5bc3233::t_ed24c6ba7d914d 56
+.github/workflows/release.yml
+  s_58d408d5bc3233::t_095a95f71cbf07 15
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "9ed19644179838fc20295552fe6d44fa51bdd043",
+  "prompts": {},
+  "sessions": {
+    "s_58d408d5bc3233": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "24667108-0bd6-4207-bfde-d02910623c73",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Statewide Software <contact@statewide.gg>"
+    }
+  }
+}
